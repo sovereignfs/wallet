@@ -18,7 +18,7 @@ concurrency:
 jobs:
   promotion:
     name: Promotion
-    uses: sovereignfs/sovereign/.github/workflows/app-promotion.yml@ef1ddb5f623ba702fc34c8769b4b2f98c6f61ed8
+    uses: sovereignfs/sovereign/.github/workflows/app-promotion.yml@0a46ddf32248ca2be5945f4fe984c13cc2cdfb04
     with:
       directory: '.'
       tag-prefix: ''
