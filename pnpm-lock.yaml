@@ -27,14 +27,14 @@ importers:
         specifier: 0.1.0
         version: 0.1.0
       '@sovereignfs/pwa':
-        specifier: 0.3.0
-        version: 0.3.0(@sovereignfs/ui@0.107.4(@dnd-kit/core@6.3.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@dnd-kit/sortable@10.0.0(@dnd-kit/core@6.3.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
+        specifier: 0.4.0
+        version: 0.4.0(@sovereignfs/ui@0.111.0(@dnd-kit/core@6.3.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@dnd-kit/sortable@10.0.0(@dnd-kit/core@6.3.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
       '@sovereignfs/sdk':
         specifier: 2.12.1
         version: 2.12.1(next@16.4.6(@playwright/test@1.64.1)(@types/node@24.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))
       '@sovereignfs/ui':
-        specifier: 0.107.4
-        version: 0.107.4(@dnd-kit/core@6.3.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@dnd-kit/sortable@10.0.0(@dnd-kit/core@6.3.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        specifier: 0.111.0
+        version: 0.111.0(@dnd-kit/core@6.3.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@dnd-kit/sortable@10.0.0(@dnd-kit/core@6.3.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       better-auth:
         specifier: 1.7.27
         version: 1.7.27(drizzle-kit@0.31.11)(drizzle-orm@0.45.4(@libsql/client@0.18.0)(@types/pg@8.23.1)(kysely@0.29.9)(pg@8.23.1))(next@16.4.6(@playwright/test@1.64.1)(@types/node@24.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(pg@8.23.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vitest@5.1.0(@types/node@24.19.2)(happy-dom@20.14.6)(vite@8.3.8(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)))
@@ -44,9 +44,6 @@ importers:
       drizzle-orm:
         specifier: ^0.45.4
         version: 0.45.4(@libsql/client@0.18.0)(@types/pg@8.23.1)(kysely@0.29.9)(pg@8.23.1)
-      hash-wasm:
-        specifier: 4.12.0
-        version: 4.12.0
       idb:
         specifier: ^8.0.4
         version: 8.0.4
@@ -1328,11 +1325,11 @@ packages:
     engines: {node: '>=22.3'}
     hasBin: true
 
-  '@sovereignfs/pwa@0.3.0':
-    resolution: {integrity: sha512-cEa1/b2eeA1RDKeXBvxXwt+N395dgw3r996muVIY0xy10W44hwcORFOi7+x6glny6lNAGVEr0+7Qm5UIbfBpMw==}
+  '@sovereignfs/pwa@0.4.0':
+    resolution: {integrity: sha512-DnKGtQw2/DFT4N7ip+paPnyVS3yb5gNtzItuR99re1/U6WAxhn/cgB/DZP+wWxFuBCZvOYCFVtFQor9yvQhKKA==}
     engines: {node: '>=22.3'}
     peerDependencies:
-      '@sovereignfs/ui': '>=0.100.0 <1.0.0'
+      '@sovereignfs/ui': '>=0.111.0 <1.0.0'
       react: ^19.0.0
 
   '@sovereignfs/sdk@2.12.1':
@@ -1344,12 +1341,26 @@ packages:
       next:
         optional: true
 
-  '@sovereignfs/ui@0.107.4':
-    resolution: {integrity: sha512-QznVw0y1dpqTdEnxsHdGFzwZJHlWZvUH4hScuPhOyOKVUwXekYuk0JuYpc2td8kybeWhSYJUhKVgNcbET+m1gw==}
+  '@sovereignfs/ui@0.111.0':
+    resolution: {integrity: sha512-m1Cwx5HlWnbseYzk2lhRX1BgrahLSqMMKciAM9yMfIDrLnTqdecy0K1pE7AT6MBRXoPzsZE2GmryC4++pb8rBA==}
     peerDependencies:
       '@dnd-kit/core': ^6.3.1
       '@dnd-kit/sortable': ^10.0.0
       maplibre-gl: ^6.18.0
+      mdast-util-from-markdown: ^2.1.0
+      mdast-util-gfm: ^3.1.0
+      mdast-util-to-markdown: ^2.2.5
+      micromark-extension-gfm: ^3.0.0
+      prosemirror-commands: ^1.7.2
+      prosemirror-gapcursor: ^1.4.1
+      prosemirror-history: ^1.5.2
+      prosemirror-inputrules: ^1.7.0
+      prosemirror-keymap: ^1.2.3
+      prosemirror-model: ^1.25.13
+      prosemirror-schema-list: ^1.6.1
+      prosemirror-state: ^1.4.4
+      prosemirror-tables: ^1.8.5
+      prosemirror-view: ^1.44.0
       react: ^19.0.0
       react-dom: ^19.0.0
     peerDependenciesMeta:
@@ -1358,6 +1369,34 @@ packages:
       '@dnd-kit/sortable':
         optional: true
       maplibre-gl:
+        optional: true
+      mdast-util-from-markdown:
+        optional: true
+      mdast-util-gfm:
+        optional: true
+      mdast-util-to-markdown:
+        optional: true
+      micromark-extension-gfm:
+        optional: true
+      prosemirror-commands:
+        optional: true
+      prosemirror-gapcursor:
+        optional: true
+      prosemirror-history:
+        optional: true
+      prosemirror-inputrules:
+        optional: true
+      prosemirror-keymap:
+        optional: true
+      prosemirror-model:
+        optional: true
+      prosemirror-schema-list:
+        optional: true
+      prosemirror-state:
+        optional: true
+      prosemirror-tables:
+        optional: true
+      prosemirror-view:
         optional: true
 
   '@standard-schema/spec@1.1.0':
@@ -2064,9 +2103,6 @@ packages:
   has-tostringtag@1.0.2:
     resolution: {integrity: sha512-NqADB8VjPFLM2V0VvHUewwwsw0ZWBaIdgo+ieHtK3hasLz4qeCRjYcqfB6AQrBggRKppKF8L52/VqdVsO47Dlw==}
     engines: {node: '>= 0.4'}
-
-  hash-wasm@4.12.0:
-    resolution: {integrity: sha512-+/2B2rYLb48I/evdOIhP+K/DD2ca2fgBjp6O+GBEnCDk2e4rpeXIK8GvIyRPjTezgmWn9gmKwkQjjx6BtqDHVQ==}
 
   hashery@1.5.1:
     resolution: {integrity: sha512-iZyKG96/JwPz1N55vj2Ie2vXbhu440zfUfJvSwEqEbeLluk7NnapfGqa7LH0mOsnDxTF85Mx8/dyR6HfqcbmbQ==}
@@ -3824,9 +3860,9 @@ snapshots:
 
   '@sovereignfs/manifest@0.4.0': {}
 
-  '@sovereignfs/pwa@0.3.0(@sovereignfs/ui@0.107.4(@dnd-kit/core@6.3.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@dnd-kit/sortable@10.0.0(@dnd-kit/core@6.3.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)':
+  '@sovereignfs/pwa@0.4.0(@sovereignfs/ui@0.111.0(@dnd-kit/core@6.3.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@dnd-kit/sortable@10.0.0(@dnd-kit/core@6.3.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)':
     dependencies:
-      '@sovereignfs/ui': 0.107.4(@dnd-kit/core@6.3.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@dnd-kit/sortable@10.0.0(@dnd-kit/core@6.3.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@sovereignfs/ui': 0.111.0(@dnd-kit/core@6.3.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@dnd-kit/sortable@10.0.0(@dnd-kit/core@6.3.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       react: 19.3.1
 
   '@sovereignfs/sdk@2.12.1(next@16.4.6(@playwright/test@1.64.1)(@types/node@24.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))':
@@ -3837,7 +3873,7 @@ snapshots:
     optionalDependencies:
       next: 16.4.6(@playwright/test@1.64.1)(@types/node@24.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
 
-  '@sovereignfs/ui@0.107.4(@dnd-kit/core@6.3.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@dnd-kit/sortable@10.0.0(@dnd-kit/core@6.3.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@sovereignfs/ui@0.111.0(@dnd-kit/core@6.3.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@dnd-kit/sortable@10.0.0(@dnd-kit/core@6.3.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
@@ -4652,8 +4688,6 @@ snapshots:
   has-tostringtag@1.0.2:
     dependencies:
       has-symbols: 1.1.0
-
-  hash-wasm@4.12.0: {}
 
   hashery@1.5.1:
     dependencies:

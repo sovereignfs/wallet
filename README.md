@@ -13,7 +13,7 @@ your other apps.
 Everything you keep (a card's name, its code, your notes) is encrypted **in your browser** before it leaves it, with the suite's encryption
 ([Sovereign's RFC 0005](https://github.com/sovereignfs/sovereign), through its SDK): a key made for each entry from a **keyring root**, which your account's own
 keys wrap: your password and your **recovery kit**, shown once when you sign up (hosted by Sovereign, the keys are Sovereign's). Day to day you unlock with your face, a fingerprint (a passkey) or a
-passcode, which works with no connection. What Wallet adds to the suite's cipher is written down, with test vectors, in
+passphrase, which works with no connection. What Wallet adds to the suite's cipher is written down, with test vectors, in
 [`docs/specs/vault-format.md`](docs/specs/vault-format.md).
 
 **This is not a promise against whoever runs the server**, whose code your browser runs, and it **has not been independently audited yet.** What an operator's
@@ -22,7 +22,7 @@ backups hold is ciphertext; the keys are in your browsers.
 | It protects against                                                                                                     | It does not protect against                                                                                                                                                                                                                                                   |
 | ----------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Anyone who reads the database, its dumps or its backups, **as far as the strength of your password allows**             | **A server that serves altered JavaScript**, which could take your key once the wallet is unlocked: the browser runs what the server sends                                                                                                                                    |
-| Someone who picks up your locked device: they need your passkey, your passcode or your password                         | **Someone who has your password:** it opens your wallet on a new device. An authenticator app on the account stops the sign-in; Wallet does not yet tell you of a new device                                                                                                  |
+| Someone who picks up your locked device: they need your passkey, your passphrase or your password                       | **Someone who has your password:** it opens your wallet on a new device. An authenticator app on the account stops the sign-in; Wallet does not yet tell you of a new device                                                                                                  |
 | The server moving or replaying a value between entries or accounts (each value is bound to its account, entry and part) | **An older value of an entry, or a missing one,** which whoever holds the server's data can pass off unnoticed. **What the server can still see:** how many entries you have, their sizes (to the nearest bucket), when they change, your name and address, network addresses |
 | A copy of the browser's data, as far as your unlock method's strength allows                                            | **A forgotten password and a lost recovery kit,** with no device that still unlocks: Wallet has no way to give the wallet back, nor has whoever runs it                                                                                                                       |
 
@@ -50,7 +50,7 @@ updating, giving someone their account back when mail cannot (`wallet-admin`), a
 `sv app add wallet --image ghcr.io/sovereignfs/wallet` hosts it from [`sovereign.manifest.json`](sovereign.manifest.json). The instance gives it a database
 and tells it where it is; **everyone signs in through the instance**, with no password to keep here, no sign-up page and no reset: Wallet's own accounts exist
 only when it runs on its own. An instance signs people in one way, never both. **Wallet's key comes from Sovereign** too: it releases it to the browser, and each device then sets up
-its own passkey or passcode.
+its own passkey or passphrase.
 
 ### Developing
 
@@ -111,5 +111,5 @@ for them: the vault, the entries' tiers and kinds, and the sync protocol are spe
 ## Licence
 
 AGPL-3.0-or-later, since it bundles [`@sovereignfs/ui`](https://github.com/sovereignfs/sovereign). It uses `bwip-js` (MIT),
-`zxing-wasm` (MIT, with zxing-cpp under Apache-2.0), `hash-wasm` (MIT) and `idb` (ISC); their licences travel with the image under
+`zxing-wasm` (MIT, with zxing-cpp under Apache-2.0) and `idb` (ISC); their licences travel with the image under
 `/usr/share/licenses/`.

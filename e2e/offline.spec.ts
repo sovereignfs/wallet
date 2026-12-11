@@ -1,17 +1,17 @@
 import { expect, test } from '@playwright/test';
 import {
-  PASSCODE,
+  PASSPHRASE,
   addCardByTyping,
   dumpBrowser,
   emailFor,
   goTo,
   setUp,
   signUp,
-  unlockWithPasscode,
+  unlockWithPassphrase,
 } from './helpers';
 
 /**
- * Offline (DESIGN.md §10, §11.7, §26.6): the wallet opens with no connection. A reload finds the service worker's shell, which asks for the passcode (with a
+ * Offline (DESIGN.md §10, §11.7, §26.6): the wallet opens with no connection. A reload finds the service worker's shell, which asks for the passphrase (with a
  * connection a reload would have kept the wallet open, `reload.spec.ts`; without one it cannot), and then the cards come from the device's own copy. **The worker keeps the shell and the build's files, and nothing of a person.**
  */
 test('a reload with no network opens the shell, unlocks, and shows the card', async ({
@@ -35,7 +35,7 @@ test('a reload with no network opens the shell, unlocks, and shows the card', as
 
   await context.setOffline(true);
   await page.reload();
-  await unlockWithPasscode(page);
+  await unlockWithPassphrase(page);
   await expect(page.getByRole('link', { name: /Basement shop/ })).toBeVisible({ timeout: 20_000 });
   await page.getByRole('link', { name: /Basement shop/ }).click();
   await page.getByRole('link', { name: 'Show' }).click();
@@ -56,6 +56,6 @@ test('a reload with no network opens the shell, unlocks, and shows the card', as
       /^(\/shell|\/_next\/static\/.*|\/icon\.svg|\/favicon\.ico|\/manifest\.webmanifest|\/icons\/[a-z0-9._-]+)$/,
     );
   const dump = await dumpBrowser(page);
-  for (const secret of ['Basement shop', 'BASEMENT-0001', PASSCODE])
+  for (const secret of ['Basement shop', 'BASEMENT-0001', PASSPHRASE])
     expect(dump, secret).not.toContain(secret);
 });

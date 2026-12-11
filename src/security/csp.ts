@@ -6,8 +6,9 @@
  *
  *  - **Scripts** run only with this request's nonce, or when a script that has it loads them (`'strict-dynamic'`): the bundles Next adds, and the
  *    theme script in the layout. No inline handler, no `javascript:` address, no `eval` (but in development, where React wants it). **WebAssembly
- *    may be compiled** (`'wasm-unsafe-eval'`, which is not `eval`): the passcode's Argon2id (`hash-wasm`) and the code scanner (`zxing-wasm`) are
- *    served by this app, and nothing else is loaded.
+ *    may be compiled** (`'wasm-unsafe-eval'`, which is not `eval`): the code scanner (`zxing-wasm`) and the suite's Argon2id for the password (libsodium,
+ *    through `@sovereignfs/sdk` and `@sovereignfs/auth`) are served by this app, and nothing else is loaded. (The device's way to unlock needs no
+ *    directive: WebCrypto, IndexedDB and WebAuthn have none.)
  *  - **Style *elements*** carry the nonce too. **Style *attributes* are allowed**: React's `style` props and the design system's overlays position
  *    things with them, and an attribute can change how something looks but cannot run anything.
  *  - **Everything else comes from this origin**: images (and `data:` and `blob:`), fonts (the design system's own, served from here), `connect-src`

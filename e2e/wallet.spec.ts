@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import {
-  PASSCODE,
+  PASSPHRASE,
   PASSWORD,
   addCardByTyping,
   dumpBrowser,
@@ -11,7 +11,7 @@ import {
 } from './helpers';
 
 /**
- * The journey of a person, in a real browser: sign up, keep the recovery kit, set up the wallet (a passcode), add a card, show it, lock, unlock, and use it with no
+ * The journey of a person, in a real browser: sign up, keep the recovery kit, set up the wallet (a passphrase), add a card, show it, lock, unlock, and use it with no
  * connection. **And a raw dump of everything the browser keeps, which holds none of what was typed.**
  */
 const TITLE = 'Planted Gym Name';
@@ -76,7 +76,7 @@ test('sets up a wallet, keeps a card, shows it, locks and unlocks', async ({ pag
 
   // The raw dump of the browser: unlocked, and still nothing readable.
   const dump = await dumpBrowser(page);
-  for (const secret of [TITLE, PAYLOAD, keys.kit, PASSCODE, PASSWORD])
+  for (const secret of [TITLE, PAYLOAD, keys.kit, PASSPHRASE, PASSWORD])
     expect(dump, secret).not.toContain(secret);
   for (const marker of [TITLE, PAYLOAD]) {
     expect(dump).not.toContain(Buffer.from(marker).toString('base64').slice(0, 20));
@@ -88,11 +88,11 @@ test('sets up a wallet, keeps a card, shows it, locks and unlocks', async ({ pag
   await expect(page.getByRole('heading', { name: 'Your wallet is locked' })).toBeVisible();
   await expect(page.getByText(TITLE)).toHaveCount(0);
 
-  // A wrong passcode is refused, the right one unlocks.
-  await page.getByLabel('Passcode').fill('not the passcode');
+  // A wrong passphrase is refused, the right one unlocks.
+  await page.getByLabel('Passphrase').fill('not the passphrase');
   await page.getByRole('button', { name: 'Unlock', exact: true }).click();
-  await expect(page.getByText('That passcode is not right.')).toBeVisible({ timeout: 30_000 });
-  await page.getByLabel('Passcode').fill(PASSCODE);
+  await expect(page.getByText('That passphrase is not right.')).toBeVisible({ timeout: 30_000 });
+  await page.getByLabel('Passphrase').fill(PASSPHRASE);
   await page.getByRole('button', { name: 'Unlock', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Your wallet is locked' })).toHaveCount(0, {
     timeout: 30_000,

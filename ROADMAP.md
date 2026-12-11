@@ -75,7 +75,7 @@ The repository can hold the app. **Done when** an empty database boots on all th
 
 ### Milestone B — Accounts and the vault
 
-A person signs in, creates or imports a key, and unlocks with a passkey or passcode. **Done when** setup runs end to end in Playwright, and a raw dump
+A person signs in, creates or imports a key, and unlocks with a passkey or passphrase. **Done when** setup runs end to end in Playwright, and a raw dump
 of the database and the browser's storage holds nothing readable.
 
 | #   | ID                             | Task                                 | Priority | Depends on         | Status |
@@ -96,6 +96,7 @@ of the database and the browser's storage holds nothing readable.
 | 131 | [3.15](docs/epics/vault.md)    | Entries under derived keys           | P0       | 3.14               | ✅     |
 | 132 | [3.16](docs/epics/vault.md)    | Retiring age                         | P0       | 3.15               | ✅     |
 | 133 | [3.17](docs/epics/vault.md)    | Quick unlock on real phones          | P2       | 3.14               | 🚧     |
+| 134 | [3.18](docs/epics/vault.md)    | The device vault holds the root      | P1       | 3.14               | ✅     |
 | 23  | [21.3](docs/epics/upstream.md) | A passcode input and a step flow     | P1       | —                  | ⏭      |
 | 24  | [9.2](docs/epics/screens.md)   | The lock screen                      | P0       | 3.6                | ✅     |
 | 25  | [9.1](docs/epics/screens.md)   | Setup                                | P0       | 3.4, 3.5, 3.7, 3.8 | ✅     |

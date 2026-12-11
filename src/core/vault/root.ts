@@ -11,7 +11,7 @@ import { MalformedError, TamperedError } from './errors';
  *               └ the SDK's `encryptBytes` / `encryptContent` under it
  *
  * **Once loaded, the root is a non-extractable HKDF key.** Its bytes are in script only when it is made, when it is opened from its wrapper, and when a wrapper
- * is made for it (`src/keyring/wrappers.ts`), and the caller overwrites them each time.
+ * is made for it (`src/keyring/device-vault.ts`), and the caller overwrites them each time.
  */
 export const ROOT_BYTES = 32;
 export const KEY_BYTES = 32;

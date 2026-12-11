@@ -1,29 +1,21 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
-import { Alert, Button, FormField, Input } from '@sovereignfs/ui';
+import { useState } from 'react';
+import { MIN_PASSPHRASE_LENGTH } from '@sovereignfs/pwa/device-vault';
+import { Alert, Button, DeviceVaultSetup } from '@sovereignfs/ui';
 import { withCopy } from '../core/vault/bytes';
-import { deriveInWorker } from '../keyring/derive';
-import {
-  PASSCODE_MIN_LENGTH,
-  type Material,
-  enrollPasscode,
-  enrollPasskey,
-  passkeyAvailable,
-  removeUnlockMethod,
-  unlockMethods,
-} from '../keyring/wrappers';
-import type { UnlockWrapper } from '../local/db';
+import { type Material, setUpDevice, wordsFor } from '../keyring/device-vault';
+import { useDeviceStatus } from './device-status';
 import styles from './Screens.module.css';
 import { useWallet } from './WalletProvider';
 
 /**
- * Ways to unlock this device (DESIGN.md §9.3), made at setup, on a new device once the suite's key has brought the root, and from Settings. **A passkey is
- * offered first where the device has one that can do it** (Face ID, a fingerprint, Windows Hello with the PRF extension), and a passcode otherwise or as well.
- * Each keeps the keyring root encrypted on this device, so that the wallet opens with no connection; the suite's key still opens everything online.
+ * Making the way this device unlocks (DESIGN.md §9.3), at setup, on a new device once the suite's key has brought the root, and from Settings: **a passphrase, and this
+ * device's passkey if it has one** (Face ID, a fingerprint, Windows Hello). They keep the keyring root encrypted on this device, in its device vault, so that the wallet
+ * opens with no connection; the suite's key still opens everything online. The passphrase is not optional: a vault with only a passkey is lost with the device's passkeys.
  *
- * The root's bytes are in `material` only for as long as this screen is: the caller zeroes them when it is done. The two passcode boxes are read when the button
- * is pressed, since a password manager can fill them without telling the page.
+ * The root's bytes are in `material` only for as long as this screen is: the caller zeroes them when it is done. A way to unlock that is already here is replaced, since
+ * the account has just been proved: that is how a forgotten passphrase is put right.
  */
 export function UnlockMethods({
   material,
@@ -34,152 +26,77 @@ export function UnlockMethods({
   material: Material;
   onDone: () => void;
   doneLabel?: string;
-  /** At least one way is needed to go on: without one, a restart with no signal could not open the wallet. */
+  /** A way to unlock is needed to go on: without one, a restart with no signal could not open the wallet. */
   required?: boolean;
 }) {
-  const { db } = useWallet();
-  const [methods, setMethods] = useState<UnlockWrapper[]>([]);
-  const [passkey, setPasskey] = useState(false);
-  const passcodeBox = useRef<HTMLInputElement>(null);
-  const againBox = useRef<HTMLInputElement>(null);
-  const [busy, setBusy] = useState<'passkey' | 'passcode' | null>(null);
+  const { device } = useWallet();
+  const [status, refresh] = useDeviceStatus(device);
+  const [working, setWorking] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [made, setMade] = useState<{ passkey: boolean; note: string | null } | null>(null);
 
-  useEffect(() => {
-    void unlockMethods(db).then(setMethods);
-    void passkeyAvailable().then(setPasskey);
-  }, [db]);
-
-  const havePasskey = methods.some((m) => m.kind === 'passkey');
-  const havePasscode = methods.some((m) => m.kind === 'passcode');
-
-  async function addPasskey() {
+  async function create({ passphrase, withPasskey }: { passphrase: string; withPasskey: boolean }) {
     setError(null);
-    setBusy('passkey');
+    setWorking(true);
     try {
-      // A copy, so that a lock that overwrites the caller's own bytes meanwhile cannot spoil the wrapper; the copy is overwritten once it is made.
-      await withCopy(material.raw, (raw) =>
-        enrollPasskey(db, { raw, epoch: material.epoch }, 'This device', Date.now()),
+      if (await device.exists()) await device.destroy();
+      // A copy, so that a lock that overwrites the caller's own bytes meanwhile cannot spoil what is kept; the copy is overwritten once it is used.
+      const result = await withCopy(material.raw, (raw) =>
+        setUpDevice(device, { raw, epoch: material.epoch }, { passphrase, passkey: withPasskey }),
       );
-      setMethods(await unlockMethods(db));
+      const now = await refresh();
+      setMade({
+        passkey: now.passkeys.length > 0,
+        note: result.passkeyError ? wordsFor(result.passkeyError) : null,
+      });
     } catch (failure) {
-      setError(
-        failure instanceof Error && failure.message === 'no_prf'
-          ? 'This device cannot unlock with a passkey. Use a passcode instead.'
-          : 'The passkey was not made. You can try again, or use a passcode.',
-      );
+      setError(wordsFor(failure));
     } finally {
-      setBusy(null);
+      setWorking(false);
     }
   }
 
-  async function addPasscode() {
-    setError(null);
-    const passcode = passcodeBox.current?.value ?? '';
-    if ([...passcode].length < PASSCODE_MIN_LENGTH)
-      return setError(`A passcode is at least ${PASSCODE_MIN_LENGTH} characters.`);
-    if (passcode !== (againBox.current?.value ?? ''))
-      return setError('The two passcodes are not the same.');
-    setBusy('passcode');
-    try {
-      await withCopy(material.raw, (raw) =>
-        enrollPasscode(db, { raw, epoch: material.epoch }, passcode, Date.now(), deriveInWorker),
-      );
-      if (passcodeBox.current) passcodeBox.current.value = '';
-      if (againBox.current) againBox.current.value = '';
-      setMethods(await unlockMethods(db));
-    } catch {
-      setError('The passcode was not set. Try again.');
-    } finally {
-      setBusy(null);
-    }
-  }
-
-  async function remove(id: string) {
-    await removeUnlockMethod(db, id);
-    setMethods(await unlockMethods(db));
-  }
+  if (made)
+    return (
+      <div className={styles.stack}>
+        {made.note ? (
+          <Alert variant="warning" heading="No passkey was added">
+            {made.note} You can add one in Settings.
+          </Alert>
+        ) : null}
+        <p className={styles.lead}>
+          {made.passkey
+            ? 'This device unlocks with your passkey, or your passphrase.'
+            : 'This device unlocks with your passphrase.'}{' '}
+          It works with no connection.
+        </p>
+        <div>
+          <Button onClick={onDone}>{doneLabel}</Button>
+        </div>
+      </div>
+    );
 
   return (
     <div className={styles.stack}>
-      {error ? <Alert variant="error">{error}</Alert> : null}
-      {passkey ? (
-        <div className={styles.stack}>
-          <p className={styles.lead}>
-            Unlock with your face or fingerprint. It works with no connection, and it only unlocks
-            this device.
-          </p>
-          <div>
-            <Button
-              variant={havePasskey ? 'secondary' : 'primary'}
-              loading={busy === 'passkey'}
-              onClick={() => void addPasskey()}
-            >
-              {havePasskey ? 'Add another passkey' : 'Use a passkey'}
-            </Button>
-          </div>
-        </div>
-      ) : (
+      <DeviceVaultSetup
+        appName="Wallet"
+        passkeyAvailable={status?.passkeyAvailable ?? false}
+        minPassphraseLength={MIN_PASSPHRASE_LENGTH}
+        working={working}
+        error={error}
+        onCreate={(input) => void create(input)}
+      />
+      {required ? (
         <p className={styles.muted}>
-          This device cannot unlock with a passkey, so a passcode is the quick way.
+          Without a way to unlock, this device could not open your wallet with no connection.
         </p>
-      )}
-      <div className={styles.stack}>
-        <h3 className={styles.sectionTitle}>
-          {havePasscode ? 'Change the passcode' : 'A passcode'}
-        </h3>
-        <FormField
-          label="Passcode"
-          hint={`At least ${PASSCODE_MIN_LENGTH} characters. Five wrong tries and this passcode is deleted from the device.`}
-        >
-          {(field) => (
-            <Input {...field} ref={passcodeBox} type="password" autoComplete="new-password" />
-          )}
-        </FormField>
-        <FormField label="Passcode again">
-          {(field) => (
-            <Input {...field} ref={againBox} type="password" autoComplete="new-password" />
-          )}
-        </FormField>
+      ) : (
         <div>
-          <Button
-            variant="secondary"
-            loading={busy === 'passcode'}
-            onClick={() => void addPasscode()}
-          >
-            {havePasscode ? 'Change passcode' : 'Set passcode'}
+          <Button variant="ghost" onClick={onDone}>
+            Not now
           </Button>
         </div>
-        <p className={styles.muted}>
-          A passcode is weaker than a passkey against someone who copies this browser’s data and
-          guesses, so choose a long one.
-        </p>
-      </div>
-      {methods.length > 0 ? (
-        <ul className={styles.list} aria-label="Ways this device unlocks">
-          {methods.map((method) => (
-            <li key={method.id} className={styles.item}>
-              <span>
-                {method.kind === 'passkey' ? `Passkey: ${method.label}` : 'Device passcode'}
-              </span>
-              <Button size="sm" variant="ghost" onClick={() => void remove(method.id)}>
-                Remove
-              </Button>
-            </li>
-          ))}
-        </ul>
-      ) : null}
-      <div>
-        {required && methods.length === 0 ? (
-          <p className={styles.muted}>
-            Add a passkey or a passcode to go on: without one, this device could not open your
-            wallet with no connection.
-          </p>
-        ) : null}
-        <Button disabled={required && methods.length === 0} onClick={onDone}>
-          {methods.length > 0 ? doneLabel : 'Not now'}
-        </Button>
-      </div>
+      )}
     </div>
   );
 }

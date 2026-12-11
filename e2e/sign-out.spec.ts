@@ -9,7 +9,7 @@ test.setTimeout(120_000);
 // A sync is held back by the test, and a request that passes through a service worker is not the test's to hold back in every browser.
 test.use({ serviceWorkers: 'block' });
 
-/** An account with a passcode on this device, on the cards screen. */
+/** An account with a passphrase on this device, on the cards screen. */
 async function aWallet(page: Page, label: string): Promise<string> {
   const email = emailFor(label);
   await signUp(page, email);
@@ -136,7 +136,7 @@ test('another tab leaves too, though the copy is kept', async ({ page, context }
     .click();
   await signedOut(page);
 
-  // It is not left in a wallet it could lock and open again with the passcode.
+  // It is not left in a wallet it could lock and open again with the passphrase.
   await expect(other.getByRole('button', { name: 'User menu' })).toHaveCount(0, {
     timeout: 20_000,
   });

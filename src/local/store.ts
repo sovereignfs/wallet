@@ -1,6 +1,6 @@
 import type { MutationWire, RowWire } from '../core/sync/protocol';
 import { isUuid } from '../core/entries/types';
-import type { LocalDatabase, OutboxItem, RefusedItem, UnlockWrapper } from './db';
+import type { LocalDatabase, OutboxItem, RefusedItem } from './db';
 
 /**
  * Reading and writing the device's store (DESIGN.md §11.1). Every function does one thing in one transaction, so that closing the tab at any moment
@@ -142,11 +142,7 @@ export async function markStale(db: LocalDatabase, n: number, current: RowWire):
   await tx.done;
 }
 
-export const unlockWrappers = (db: LocalDatabase): Promise<UnlockWrapper[]> => db.getAll('unlock');
-export const saveWrapper = (db: LocalDatabase, wrapper: UnlockWrapper) => db.put('unlock', wrapper);
-export const removeWrapper = (db: LocalDatabase, id: string) => db.delete('unlock', id);
-
-/** This device's own settings (lock timers) and counters. */
+/** This device's own settings (lock timers). */
 export async function localValue<T>(db: LocalDatabase, key: string, fallback: T): Promise<T> {
   const value = await db.get('local', key);
   return value === undefined ? fallback : (value as T);

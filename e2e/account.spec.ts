@@ -147,8 +147,8 @@ test('the lock screen offers deletion only beside the password, deletes nothing 
 
   await page.bringToFront();
   await page.getByRole('button', { name: 'Lock the wallet' }).click();
-  await expect(page.getByLabel('Passcode')).toBeVisible();
-  // With a passcode to unlock by, it is not in the way.
+  await expect(page.getByLabel('Passphrase')).toBeVisible();
+  // With a passphrase to unlock by, it is not in the way.
   await expect(page.getByRole('button', { name: 'I’ve lost my keys' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Use my password' }).click();
 

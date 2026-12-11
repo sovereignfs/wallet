@@ -4,7 +4,7 @@ import { type Download, type Page, expect } from '@playwright/test';
  * What the browser tests share. The instance takes any sign-up, so every test makes an account of its own and nothing one test does is seen by another.
  */
 export const PASSWORD = 'correct horse battery';
-export const PASSCODE = 'unlock me please';
+export const PASSPHRASE = 'unlock me, please, quickly';
 
 let counter = 0;
 export const emailFor = (label: string) =>
@@ -73,45 +73,49 @@ export async function keepKit(page: Page): Promise<string> {
 }
 
 /**
- * Setup, as a person does it: the recovery kit kept, then how this device unlocks (a passcode, or a passkey): the suite's key has already opened the wallet, and
- * what is asked is only how the device opens it with no connection. Returns the kit, and leaves the wallet unlocked on the "ready" screen.
+ * Setup, as a person does it: the recovery kit kept, then how this device unlocks (a passphrase, and a passkey where the device has one): the suite's key has
+ * already opened the wallet, and what is asked is only how the device opens it with no connection. Returns the kit, and leaves the wallet unlocked on the "ready"
+ * screen.
  */
 export async function setUp(
   page: Page,
-  options: { passcode?: string | null; passkey?: boolean; kit?: boolean } = {},
+  options: { passphrase?: string; passkey?: boolean; kit?: boolean } = {},
 ): Promise<Keys> {
-  const { passkey = false } = options;
-  const passcode = options.passcode === undefined ? (passkey ? null : PASSCODE) : options.passcode;
+  const { passkey = false, passphrase = PASSPHRASE } = options;
   const kit = options.kit === false ? '' : await keepKit(page);
-  await finishSetup(page, { passcode, passkey });
+  await finishSetup(page, { passphrase, passkey });
   return { kit };
 }
 
 /** The steps of setup that every device meets: welcome, then a way to unlock the device, then ready. */
 export async function finishSetup(
   page: Page,
-  { passcode, passkey }: { passcode: string | null; passkey: boolean },
+  { passphrase, passkey }: { passphrase: string; passkey: boolean },
 ) {
   await page.getByRole('button', { name: 'Get started' }).click();
   await expect(page.getByRole('heading', { name: 'Unlock this device' })).toBeVisible({
     timeout: 30_000,
   });
-  if (passkey) {
-    await page.getByRole('button', { name: 'Use a passkey' }).click();
-    await expect(page.getByRole('list', { name: 'Ways this device unlocks' })).toBeVisible({
-      timeout: 30_000,
-    });
-    await page.getByRole('button', { name: 'Continue' }).click();
-  } else if (passcode) {
-    await page.getByLabel('Passcode', { exact: true }).fill(passcode);
-    await page.getByLabel('Passcode again').fill(passcode);
-    await page.getByRole('button', { name: 'Set passcode' }).click();
-    await expect(page.getByRole('list', { name: 'Ways this device unlocks' })).toBeVisible({
-      timeout: 30_000,
-    });
-    await page.getByRole('button', { name: 'Continue' }).click();
-  }
+  await makeWayToUnlock(page, { passphrase, passkey });
+  await page.getByRole('button', { name: 'Continue' }).click();
   await expect(page.getByRole('heading', { name: 'Your wallet is ready' })).toBeVisible();
+}
+
+/**
+ * The form that makes this device's way to unlock (a passphrase, and this device's passkey if asked for and offered), filled and sent, up to the words that say it is
+ * made. A device with no passkey to offer shows no box for one.
+ */
+export async function makeWayToUnlock(
+  page: Page,
+  { passphrase, passkey }: { passphrase: string; passkey: boolean },
+) {
+  await page.getByLabel('Passphrase', { exact: true }).fill(passphrase);
+  await page.getByLabel('Repeat the passphrase').fill(passphrase);
+  const withPasskey = page.getByRole('checkbox', { name: /Also open with this device/ });
+  if (passkey) await expect(withPasskey).toBeChecked();
+  else if (await withPasskey.count()) await withPasskey.uncheck();
+  await page.getByRole('button', { name: 'Lock on this device' }).click();
+  await expect(page.getByText(/This device unlocks with/)).toBeVisible({ timeout: 30_000 });
 }
 
 async function text(download: Download): Promise<string> {
@@ -126,12 +130,14 @@ export async function goTo(page: Page, name: 'Cards' | 'Settings') {
   await page.getByRole('navigation', { name: 'Wallet' }).getByRole('link', { name }).click();
 }
 
-/** Unlocks with the device passcode, as after a lock, or a reload with no network. */
-export async function unlockWithPasscode(page: Page, passcode = PASSCODE) {
+/** Unlocks with the passphrase, as after a lock, or a reload with no network. A device with a passkey shows that first. */
+export async function unlockWithPassphrase(page: Page, passphrase = PASSPHRASE) {
   await expect(page.getByRole('heading', { name: 'Your wallet is locked' })).toBeVisible({
     timeout: 20_000,
   });
-  await page.getByLabel('Passcode').fill(passcode);
+  const instead = page.getByRole('button', { name: 'Use your passphrase' });
+  if (await instead.isVisible()) await instead.click();
+  await page.getByLabel('Passphrase').fill(passphrase);
   await page.getByRole('button', { name: 'Unlock', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Your wallet is locked' })).toHaveCount(0, {
     timeout: 30_000,
@@ -216,11 +222,11 @@ export async function signIn(
 
 /**
  * A device that has never opened the wallet, signed in with the password: the suite's key brings the wallet's root, and the device is set up the way the first one
- * was (a passcode), which is what lets it open with no connection afterwards.
+ * was (a passphrase), which is what lets it open with no connection afterwards.
  */
-export async function setUpNewDevice(page: Page, passcode = PASSCODE) {
+export async function setUpNewDevice(page: Page, passphrase = PASSPHRASE) {
   await expect(page.getByRole('heading', { name: /^Welcome/ })).toBeVisible({ timeout: 30_000 });
-  await finishSetup(page, { passcode, passkey: false });
+  await finishSetup(page, { passphrase, passkey: false });
 }
 
 /** What the page says when a person comes back to it, which the sync loop syncs on. */

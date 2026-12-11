@@ -56,12 +56,11 @@ COPY --from=build --chown=node:node /app/migrations ./migrations
 COPY --from=build --chown=node:node /app/tools ./tools
 
 # Licences travel with the image: ours, and the design system's NOTICE, which carries Lucide's ISC licence and asks that it accompany copies (a
-# standalone build prunes it), and the scanner's and the hash's licences, whose WebAssembly the image serves.
+# standalone build prunes it), and the scanner's licence, whose WebAssembly the image serves.
 COPY --from=build /app/LICENSE /usr/share/licenses/wallet/LICENSE
 COPY --from=build /app/node_modules/@sovereignfs/ui/LICENSE /usr/share/licenses/sovereignfs-ui/LICENSE
 COPY --from=build /app/node_modules/@sovereignfs/ui/NOTICE /usr/share/licenses/sovereignfs-ui/NOTICE
 COPY --from=build /app/node_modules/zxing-wasm/LICENSE /usr/share/licenses/zxing-wasm/LICENSE
-COPY --from=build /app/node_modules/hash-wasm/LICENSE /usr/share/licenses/hash-wasm/LICENSE
 COPY --from=build /app/node_modules/bwip-js/LICENSE /usr/share/licenses/bwip-js/LICENSE
 
 # The database file, when the instance keeps one (WALLET_SQLITE_URL=file:/data/wallet.db), and nothing else, is written. The directory is the

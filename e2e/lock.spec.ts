@@ -1,21 +1,22 @@
 import { expect, test } from '@playwright/test';
 import {
-  PASSCODE,
+  PASSPHRASE,
   PASSWORD,
   addCardByTyping,
   emailFor,
   finishSetup,
   goTo,
   keepKit,
+  makeWayToUnlock,
   setUp,
   signUp,
-  unlockWithPasscode,
+  unlockWithPassphrase,
 } from './helpers';
 
 /**
  * The ways round a lock that is not opened the usual way (DESIGN.md §9): the recovery kit that comes before the wallet, a password asked for with no network, a
- * mistyped password for an account that has no keys yet, a device that has lost its passcode, which the account opens again and sets up anew, and one that never
- * had a way to unlock.
+ * mistyped password for an account that has no keys yet, a passphrase that is forgotten, which the account opens the wallet past and Settings puts right, and a
+ * device that never had a way to unlock.
  */
 test.setTimeout(120_000);
 
@@ -45,8 +46,8 @@ test('with no network, the password cannot open the wallet and the screen says w
   await expect(page.getByText('Wallet could not reach the server.')).toBeVisible({
     timeout: 30_000,
   });
-  // The passcode still opens it, with no network.
-  await unlockWithPasscode(page);
+  // The passphrase still opens it, with no network.
+  await unlockWithPassphrase(page);
   await context.setOffline(false);
 });
 
@@ -71,39 +72,51 @@ test('a page that slept, running no timer meanwhile, comes back locked', async (
   await expect(locked).toBeVisible({ timeout: 10_000 });
 
   // And one that slept in view, which nothing tells that it was away.
-  await unlockWithPasscode(page);
+  await unlockWithPassphrase(page);
   await sleep(60 * 60_000);
   await page.clock.runFor(1_500);
   await expect(locked).toBeVisible({ timeout: 10_000 });
 });
 
-test('five wrong passcodes delete the passcode, and the password opens the wallet and sets the device up again', async ({
+test('a forgotten passphrase does not shut the person out: the password opens the wallet, and Settings sets the device up again', async ({
   page,
 }) => {
-  await signUp(page, emailFor('five'));
+  await signUp(page, emailFor('forgot'));
   await setUp(page);
   await page.getByRole('button', { name: 'See my cards' }).click();
   await addCardByTyping(page, 'Still here', 'STILL-1');
   await page.waitForTimeout(2500);
   await page.getByRole('button', { name: 'Lock the wallet' }).click();
-  for (let attempt = 1; attempt <= 5; attempt++) {
-    await page.getByLabel('Passcode').fill(`wrong passcode ${attempt}`);
-    const unlock = page.getByRole('button', { name: 'Unlock', exact: true });
-    await unlock.click();
-    if (attempt < 5) {
-      await expect(page.getByText('That passcode is not right.')).toBeVisible({ timeout: 30_000 });
-      await expect(unlock).toBeEnabled();
-      await page.getByLabel('Passcode').fill('');
-    }
-  }
-  await expect(page.getByText(/fifth wrong passcode/)).toBeVisible({ timeout: 30_000 });
-  await expect(page.getByLabel('Passcode')).toHaveCount(0);
+
+  // A wrong passphrase is refused, and says so.
+  await page.getByLabel('Passphrase').fill('not the passphrase at all');
+  await page.getByRole('button', { name: 'Unlock', exact: true }).click();
+  await expect(page.getByText('That passphrase is not right.')).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole('heading', { name: 'Your wallet is locked' })).toBeVisible();
+
+  // The password opens the wallet; the device's way to unlock is still there, so nothing is set up again of itself.
+  await page.getByRole('button', { name: 'Use my password' }).click();
   await page.getByLabel('Your password').fill(PASSWORD);
   await page.getByRole('button', { name: 'Unlock with my password' }).click();
-  // No way to unlock is left on this device, so it is set up again, with the root the account's keys brought back.
-  await expect(page.getByRole('heading', { name: /^Welcome/ })).toBeVisible({ timeout: 30_000 });
-  await finishSetup(page, { passcode: PASSCODE, passkey: false });
-  await page.getByRole('button', { name: 'See my cards' }).click();
+  await expect(page.getByRole('button', { name: 'Lock the wallet' })).toBeEnabled({
+    timeout: 30_000,
+  });
+  await expect(page.getByRole('heading', { name: /^Welcome/ })).toHaveCount(0);
+
+  // Settings sets the device up again, once the account is proved again, and replaces the passphrase that was forgotten.
+  await goTo(page, 'Settings');
+  await page.getByRole('button', { name: 'I’ve forgotten my passphrase' }).click();
+  await page.getByLabel('Your password').fill(PASSWORD);
+  await page.getByRole('button', { name: 'Continue' }).click();
+  const next = 'a new passphrase for this device';
+  await makeWayToUnlock(page, { passphrase: next, passkey: false });
+  await page.getByRole('button', { name: 'Done' }).click();
+
+  await page.getByRole('button', { name: 'Lock the wallet' }).click();
+  await page.getByLabel('Passphrase').fill(PASSPHRASE);
+  await page.getByRole('button', { name: 'Unlock', exact: true }).click();
+  await expect(page.getByText('That passphrase is not right.')).toBeVisible({ timeout: 30_000 });
+  await unlockWithPassphrase(page, next);
   await goTo(page, 'Cards');
   await expect(page.getByRole('link', { name: /Still here/ })).toBeVisible({ timeout: 20_000 });
 });
@@ -138,10 +151,10 @@ test('a mistyped password does not become the keys’ password, for an account t
   await page.getByRole('button', { name: 'Unlock with my password' }).click();
   await keepKit(page);
   expect(await keys()).toBeDefined();
-  await finishSetup(page, { passcode: PASSCODE, passkey: false });
+  await finishSetup(page, { passphrase: PASSPHRASE, passkey: false });
 });
 
-test('a device with no passkey or passcode says so, with the mark at its size, and the password goes on to setup', async ({
+test('a device with no passkey or passphrase says so, with the mark at its size, and the password goes on to setup', async ({
   page,
 }) => {
   await signUp(page, emailFor('no-way'));
@@ -153,7 +166,7 @@ test('a device with no passkey or passcode says so, with the mark at its size, a
   const mark = await page.getByRole('img', { name: 'Wallet' }).boundingBox();
   expect(mark?.height).toBeLessThanOrEqual(48);
   expect(mark?.width).toBeLessThanOrEqual(64);
-  await expect(page.getByText(/This device has no passkey or passcode\./)).toBeVisible();
+  await expect(page.getByText(/This device has no passkey or passphrase\./)).toBeVisible();
   // The password is checked by the server, by a value made from it: the hint says only what is true.
   await expect(page.getByText(/Your password is never sent\./)).toBeVisible();
   await page.getByLabel('Your password').fill(PASSWORD);

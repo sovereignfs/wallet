@@ -10,8 +10,8 @@ import { useWallet } from './WalletProvider';
 /**
  * Setup (DESIGN.md §26.3, §7): one step at a time, the first time a device opens the wallet, with the suite's key open and the keyring root in hand. **The keys
  * were made with the account** (the password's, and the recovery kit shown once after sign-up), so what is asked here is only how this device opens the wallet
- * the next time, with no connection: **a passkey or a passcode, at least one**, since without one a restart with no signal could not open it. The root's bytes
- * are in hand for this step only (`setupMaterial`), and are let go of when it ends.
+ * the next time, with no connection: **a passphrase, and a passkey where the device has one** (a device vault, §9.3), since without one a restart with no signal
+ * could not open it. The root's bytes are in hand for this step only (`setupMaterial`), and are let go of when it ends.
  *
  *   welcome → unlocking this device → done
  */
@@ -38,8 +38,9 @@ export function Setup({ name }: { name: string }) {
             <h1 className={styles.heading}>Welcome, {name}</h1>
             <p className={styles.lead}>
               What you keep in Wallet is encrypted in your browser before it leaves it. This device
-              needs a way to open it with no connection: your face or fingerprint, or a passcode.
-              Keep your recovery kit as well: it is the way back if you forget your password.
+              needs a way to open it with no connection: a passphrase, and your face or fingerprint
+              if this device has one. Keep your recovery kit as well: it is the way back if you
+              forget your password.
             </p>
             <div>
               <Button size="lg" onClick={() => setStep('methods')}>

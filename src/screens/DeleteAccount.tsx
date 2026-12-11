@@ -10,7 +10,7 @@ import { useWallet } from './WalletProvider';
 
 /** **No deletion reaches another device's copy** (DESIGN.md §28): nothing erases it, so wherever deleting is offered this is said, with what does remove one. */
 export const COPIES_LEFT =
-  'Each keeps its copy, which its passkey or passcode can still open. To remove one, sign out on that device before you delete the account, or clear this site’s data in its browser.';
+  'Each keeps its copy, which its passkey or passphrase can still open. To remove one, sign out on that device before you delete the account, or clear this site’s data in its browser.';
 
 /** What deleting an account does on an instance that runs alone: said in Settings and on the lock screen. */
 export const WHAT_DELETION_DOES = `This deletes your wallet and everything in it from the server, for good: nobody can bring it back. It erases it from this device too, but not from your other devices. ${COPIES_LEFT}`;
@@ -21,7 +21,7 @@ export const WHAT_DELETION_DOES = `This deletes your wallet and everything in it
  * so both places do the same. It is made when it is opened, and holds nothing once closed.
  */
 export function DeleteAccountDialog({ email, onClose }: { email: string; onClose: () => void }) {
-  const { accountId, keyring, db, loop } = useWallet();
+  const { accountId, keyring, db, loop, device } = useWallet();
   const keys = useKeys();
   // Read when the deletion is confirmed, since a password manager can fill the box without telling the page.
   const passwordBox = useRef<HTMLInputElement>(null);
@@ -51,7 +51,7 @@ export function DeleteAccountDialog({ email, onClose }: { email: string; onClose
       // The store cannot be deleted while this page holds it open, and nothing is to be sent for an account that is gone.
       loop.stop();
       db.close();
-      await leaveDevice(accountId);
+      await leaveDevice(accountId, { device });
       // A wallet that was locked already heard nothing of the lock above, so what the browser keeps of the suite's key is let go here.
       await keys.forget();
       // The session's cookie is cleared as well: the account it was for is gone, but the browser still holds the cookie.

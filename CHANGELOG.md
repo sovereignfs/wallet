@@ -6,6 +6,34 @@ All notable changes to Wallet are recorded here. The format follows [Keep a Chan
 Each version's section is also its GitHub release notes. It is written in the change that sets the version, dated that day, and a promotion
 titled `Release vX.Y.Z` is refused without it (RELEASING.md).
 
+## [0.8.0] - 2026-12-11
+
+**Coming from 0.1.1, read the 0.7.1 section below first: a wallet made there is not carried over, and every card is deleted.**
+
+**Before upgrading from 0.7.x: each device asks for the account's password once, then sets itself up to unlock again.** The passkey and the passcode a device kept are not carried over
+(a passcode of six characters cannot become a passphrase of fourteen), and the way a device keeps them has changed. **Nothing else is lost:** the cards, their changes not yet sent, the lock times and the
+device's identity stay.
+
+### Changed
+
+- **A device unlocks with a passkey or a passphrase, through the suite's device vault** (`@sovereignfs/pwa` 0.4.0, whose screens are in `@sovereignfs/ui` 0.111.0), in place of Wallet's own wrappers. Setup asks for
+  a **passphrase of at least 14 characters** and offers a passkey beside it where the device can make one; the lock screen offers the passkey first and the passphrase after it; both work with no connection, as before.
+- **Wallet no longer deletes the way to unlock after five wrong tries.** A longer passphrase is what stands against someone who copies the browser's store, and a passkey is stronger still. A person who forgets
+  the passphrase opens the wallet with the account's password and sets a new one in Settings.
+- **Settings, "Unlocking this device":** to add or remove a passkey or change the passphrase, unlock first and prove it again at each change. A passkey that gives no output on a device (some phones save them to a
+  password manager that cannot) is refused, and Wallet says so, instead of leaving a way to unlock that does not work.
+- **Cards says so** when the device has no way to unlock yet, and when it could have a passkey and has none.
+
+### Removed
+
+- The six-character passcode, its Argon2id (`hash-wasm`) and worker, the device key that sat under it and the failure counter. The device's store is at version 3, and its upgrade drops what they kept.
+
+### Notes
+
+- **Not yet seen on real phones** (an iPhone, an iPad, an Android phone, installed, in airplane mode): that is `sovereign`'s device check for the vault, which this version makes possible (task 3.17).
+- **A password manager's fill into the passphrase boxes is not read yet.** The boxes are `@sovereignfs/ui`'s, which wait for a typed event; Wallet's other boxes are unchanged. It is a gap in `@sovereignfs/ui` 0.111.0, to be closed there.
+- The vault holds the root as text while it is open, for the moment one unlock takes, and shuts at once after (DESIGN.md §9.3).
+
 ## [0.7.1] - 2026-11-28
 
 **Before upgrading from 0.1.1, read this: a wallet made there is not carried over, and every card is deleted.** The encryption changed in 0.7.0, and the old and
