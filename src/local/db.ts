@@ -3,12 +3,11 @@ import type { MutationWire, Refusal, RowWire } from '../core/sync/protocol';
 
 /**
  * The device's store (DESIGN.md §11.1, §29.4): IndexedDB through `idb`, **one database per account**, named for it, so that a second account on the same
- * device sees nothing of the first and signing out can delete exactly one. **Everything in it is ciphertext** (AGENTS.md): sealed shapes and bodies, and unlock
- * wrappers that hold the keyring root only under a key the person's passkey or passcode makes. The raw-dump test finds no
+ * device sees nothing of the first and signing out can delete exactly one. **Everything in it is ciphertext** (AGENTS.md): sealed shapes and bodies. The
+ * keyring root is not here at all: the device vault keeps it (`src/keyring/device-vault.ts`, DESIGN.md §9.3), in a database of its own. The raw-dump test finds no
  * plaintext in it.
  *
  * - `meta`     the device's id, the sync cursor, the account's mode.
- * - `unlock`   the ways this device can be unlocked (DESIGN.md §9.3).
  * - `entries`  every entry's row as the server last had it: shape, key epoch, body (Synced), version. For an entry with unsent changes it is also the
  *              base the changes started from.
  * - `outbox`   the changes not yet answered, in the order they were made, with the row each started from, so that a stale one can be merged (§11.5).
@@ -34,31 +33,10 @@ export interface RefusedItem {
   readonly at: number;
 }
 
-/** How a device unlocks (DESIGN.md §9.3): the keyring root's bytes, encrypted under a key that only this person on this device can produce. */
-export interface UnlockWrapper {
-  readonly id: string;
-  readonly kind: 'passkey' | 'passcode';
-  readonly label: string;
-  readonly createdAt: number;
-  /** AES-GCM nonce and ciphertext of the root (and, for a passcode, the second layer under the device's own key). */
-  readonly iv: Uint8Array<ArrayBuffer>;
-  readonly ciphertext: Uint8Array<ArrayBuffer>;
-  /** The epoch of the root the wrapper opens, so that a wrapper of an old root is not used for a new one. */
-  readonly epoch: number;
-  /** For a passkey: the credential, and for a passcode: its Argon2id parameters and salt. */
-  readonly passkey?: { readonly credentialId: Uint8Array<ArrayBuffer> };
-  readonly passcode?: {
-    readonly salt: Uint8Array<ArrayBuffer>;
-    readonly memoryKiB: number;
-    readonly iterations: number;
-    /** The second layer's nonce. */
-    readonly outerIv: Uint8Array<ArrayBuffer>;
-  };
-}
-
 export interface LocalSchema extends DBSchema {
   meta: { key: string; value: unknown };
-  unlock: { key: string; value: UnlockWrapper };
+  /** Gone since version 3 (the device vault keeps the root): only the upgrade steps name it. */
+  unlock: { key: string; value: unknown };
   entries: { key: string; value: RowWire };
   outbox: { key: number; value: OutboxItem; indexes: { byEntry: string } };
   refused: { key: string; value: RefusedItem };
@@ -71,7 +49,7 @@ export type LocalDatabase = IDBPDatabase<LocalSchema>;
  * The version of the stores. A change to them adds a step to `upgrade` and raises this; it never edits an earlier step (`db.test.ts` upgrades a
  * database made by each earlier version).
  */
-export const LOCAL_VERSION = 2;
+export const LOCAL_VERSION = 3;
 
 /** The database for an account (DESIGN.md §29.4). */
 export const localName = (accountId: string): string => `wallet-${accountId}`;
@@ -105,6 +83,16 @@ export async function openLocal(
         );
         const meta = transaction.objectStore('meta');
         for (const key of ['cursor', 'mode', 'vault', 'vaultVersion']) await meta.delete(key);
+      }
+      // 0.8.0: a device unlocks through a device vault (`src/keyring/device-vault.ts`), and the passkey and passcode wrappers of 0.7.x go. They hold the root under a
+      // passcode of as little as six characters, which must not stay on a device that no longer asks for it; the person's entries are untouched, and the account
+      // opens the wallet once more, to make the new way to unlock.
+      if (oldVersion < 3) {
+        if (db.objectStoreNames.contains('unlock')) db.deleteObjectStore('unlock');
+        if (oldVersion >= 1) {
+          const local = transaction.objectStore('local');
+          for (const key of ['deviceKey', 'passcodeFailures']) await local.delete(key);
+        }
       }
     },
     // **A store held open cannot be deleted:** the deletion waits for as long as the tab is open. So it is let go as soon as a deletion asks (a transaction under

@@ -159,7 +159,7 @@ function Gate({
   children: ReactNode;
   registerWallet: (wallet: Wallet) => void;
 }) {
-  const { stand, keyring, wallet, db, loop, settingUp } = useWallet();
+  const { stand, keyring, wallet, db, loop, device, settingUp } = useWallet();
   const keys = useKeys();
   registerWallet(wallet);
   const leaving: Leaving = {
@@ -181,7 +181,7 @@ function Gate({
     leave: async (keepData) => {
       loop.stop();
       db.close();
-      await leaveDevice(wallet.accountId, { keepData });
+      await leaveDevice(wallet.accountId, { keepData, device });
     },
   };
   const lock = (

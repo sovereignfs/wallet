@@ -1,70 +1,52 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
-import { Alert, Button, FormField, Input } from '@sovereignfs/ui';
-import { deriveInWorker } from '../keyring/derive';
-import {
-  type Attempt,
-  unlockMethods,
-  unlockWithPasscode,
-  unlockWithPasskey,
-} from '../keyring/wrappers';
-import type { UnlockWrapper } from '../local/db';
+import { useRef, useState } from 'react';
+import { Alert, Button, DeviceVaultUnlock, FormField, Input } from '@sovereignfs/ui';
+import { unlockWithPassphrase, unlockWithPasskey, wordsFor } from '../keyring/device-vault';
 import { useKeys } from '../keys/keys';
 import styles from './Screens.module.css';
 import { WalletMark } from '../ui/WalletMark';
 import { accountProblem } from './accountProblem';
 import { DeleteAccountDialog, WHAT_DELETION_DOES } from './DeleteAccount';
+import { useDeviceStatus } from './device-status';
 import { useWallet } from './WalletProvider';
 
 /**
  * The lock screen (DESIGN.md §9, §26.2): it replaces everything while the wallet is locked. Unlocking is the daily way in and needs no connection: a passkey
- * (Face ID, a fingerprint) or a device passcode. **With neither on this device, or after five wrong passcodes, the suite's key opens it**: the password, for an
- * instance that runs alone, or Sovereign's release, hosted, which needs the network and brings the root back so that a way to unlock can be made again.
+ * (Face ID, a fingerprint) or the passphrase, both through this device's device vault, which gives the keyring its root and shuts again. **With no way to unlock on
+ * this device, or a passphrase forgotten, the suite's key opens it**: the password, for an instance that runs alone, or Sovereign's release, hosted, which needs
+ * the network and brings the root back so that a way to unlock can be made again.
  *
  * **For an instance that runs alone, the password is not the end of it** (§28): a person whose password was reset, with no recovery kit and no device that still
  * unlocks, can delete the account from here, since nothing else would let them. It is offered beside the password only, and not on the everyday way in.
  *
  * **A box is read when its form is sent,** since a password manager can fill it without telling the page; no button waits for the page to hear of it, and an empty
- * box is the browser's to ask for.
+ * box is the browser's to ask for. (The passphrase's box is the design system's, whose button waits for the page to hear of it: a gap in `DeviceVaultUnlock`,
+ * raised in `sovereign`.)
  */
 export function LockScreen({ email }: { email: string }) {
-  const { db, keyring, openWithAccount, unlockWith } = useWallet();
+  const { device, keyring, openWithAccount, unlockWith } = useWallet();
   const keys = useKeys();
-  const [methods, setMethods] = useState<UnlockWrapper[] | null>(null);
-  const passcodeBox = useRef<HTMLInputElement>(null);
+  const [status] = useDeviceStatus(device);
   const passwordBox = useRef<HTMLInputElement>(null);
   const [useAccount, setUseAccount] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [deviceError, setDeviceError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  useEffect(() => {
-    void unlockMethods(db).then((found) => {
-      setMethods(found);
-      // With neither a passkey nor a passcode, the suite's key is the way.
-      if (found.length === 0) setUseAccount(true);
-    });
-  }, [db]);
+  const hasWay = status?.exists ?? false;
+  const hasPasskey = (status?.passkeys.length ?? 0) > 0 && (status?.passkeyAvailable ?? false);
+  // With no way to unlock on this device, the suite's key is the way.
+  const showAccount = useAccount || (status !== null && !hasWay);
 
-  const hasPasskey = methods?.some((m) => m.kind === 'passkey') ?? false;
-  const hasPasscode = methods?.some((m) => m.kind === 'passcode') ?? false;
-
-  async function run(attempt: () => Promise<Attempt>, wrong: string) {
+  async function unlockDevice(open: () => Promise<void>) {
     setError(null);
+    setDeviceError(null);
     setBusy(true);
     try {
-      const result = await attempt();
-      if (result === 'wrong') setError(wrong);
-      if (result === 'removed') {
-        setError(
-          'That was the fifth wrong passcode, so it was removed from this device. Use your passkey or your password.',
-        );
-        setMethods(await unlockMethods(db));
-        setUseAccount(true);
-      }
-      if (result === 'ok' && passcodeBox.current) passcodeBox.current.value = '';
-    } catch {
-      setError('That did not work. Try again, or use your password.');
+      await open();
+    } catch (failure) {
+      setDeviceError(wordsFor(failure));
     } finally {
       setBusy(false);
     }
@@ -72,6 +54,7 @@ export function LockScreen({ email }: { email: string }) {
 
   async function withAccount(typed?: string) {
     setError(null);
+    setDeviceError(null);
     setBusy(true);
     try {
       const result = await openWithAccount(typed);
@@ -100,13 +83,13 @@ export function LockScreen({ email }: { email: string }) {
             Your wallet is locked
           </h1>
           <p className={styles.lead}>
-            {methods === null
+            {status === null
               ? ' '
-              : methods.length > 0
+              : hasWay
                 ? 'Unlock it here, with no connection.'
                 : core
-                  ? 'This device has no passkey or passcode. Unlock through Sovereign, and then add one.'
-                  : 'This device has no passkey or passcode. Your password opens the wallet, and then you add one.'}
+                  ? 'This device has no passkey or passphrase. Unlock through Sovereign, and then add one.'
+                  : 'This device has no passkey or passphrase. Your password opens the wallet, and then you add one.'}
           </p>
         </div>
         {error ? (
@@ -114,52 +97,23 @@ export function LockScreen({ email }: { email: string }) {
             {error}
           </Alert>
         ) : null}
-        {methods === null ? null : (
+        {status === null ? null : (
           <>
-            {hasPasskey ? (
-              <div>
-                <Button
-                  size="lg"
-                  loading={busy}
-                  onClick={() =>
-                    void run(() => unlockWithPasskey(db, keyring), 'The passkey did not unlock it.')
-                  }
-                >
-                  Unlock with passkey
-                </Button>
-              </div>
+            {hasWay ? (
+              <DeviceVaultUnlock
+                appName="Wallet"
+                passkeyAvailable={hasPasskey}
+                working={busy}
+                error={deviceError}
+                onUnlockWithPasskey={() =>
+                  void unlockDevice(() => unlockWithPasskey(device, keyring))
+                }
+                onUnlockWithPassphrase={(passphrase) =>
+                  void unlockDevice(() => unlockWithPassphrase(device, keyring, passphrase))
+                }
+              />
             ) : null}
-            {hasPasscode ? (
-              <form
-                className={styles.stack}
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  const passcode = passcodeBox.current?.value ?? '';
-                  void run(
-                    () => unlockWithPasscode(db, keyring, passcode, deriveInWorker),
-                    'That passcode is not right.',
-                  );
-                }}
-              >
-                <FormField label="Passcode">
-                  {(field) => (
-                    <Input
-                      {...field}
-                      ref={passcodeBox}
-                      type="password"
-                      autoComplete="off"
-                      required
-                    />
-                  )}
-                </FormField>
-                <div>
-                  <Button type="submit" loading={busy}>
-                    Unlock
-                  </Button>
-                </div>
-              </form>
-            ) : null}
-            {useAccount ? (
+            {showAccount ? (
               core ? (
                 <div>
                   <Button loading={busy} onClick={() => void withAccount()}>
@@ -202,7 +156,7 @@ export function LockScreen({ email }: { email: string }) {
                 </Button>
               </div>
             )}
-            {useAccount && keys.kind === 'vault' ? <LostKeys email={email} /> : null}
+            {showAccount && keys.kind === 'vault' ? <LostKeys email={email} /> : null}
           </>
         )}
       </div>

@@ -19,9 +19,11 @@ entry key     32 bytes, derived, never stored; the SDK's "document key"
 - **An entry's key.** `HKDF-SHA-256(IKM = root, salt = empty, info = "wallet/v2/entry|<account id>|<entry id>")`, 32 bytes, imported with the SDK's
   `importDocumentKey` as a key that cannot be exported, and the bytes overwritten. It is a function of the root and two ids, so **an entry opens and is made with no
   network** once a device holds the root, and one entry's key tells nothing of another's.
-- **On a device,** the root is held only as a non-extractable HKDF key while the wallet is unlocked, and at rest only under an unlock wrapper (DESIGN.md §9.3): a
-  passkey's PRF output through HKDF (`info = "wallet/v2/unlock-key"`, the PRF input `wallet/v2/unlock`), or a device passcode through Argon2id (64 MiB, 3 passes) and
-  a key the browser keeps; each wrapper is `AES-256-GCM` with `AAD = "wallet/v2/unlock|<passkey|passcode>|<epoch>"`.
+- **On a device,** the root is held only as a non-extractable HKDF key while the wallet is unlocked, and at rest only in the **device vault** (DESIGN.md §9.3): `@sovereignfs/pwa`'s
+  encrypted store (RFC 0012 in `sovereign`), named `sovereign-device-vault:wallet-<account id>`, which Wallet leaves to the package and which has its own formats (a passkey's PRF output
+  or a passphrase through PBKDF2 wraps the vault's key). **Wallet's part is one record, `keyring-root`:** the JSON `{ "v": 1, "epoch": <epoch>, "root": "<32 bytes, base64url>" }`, put in
+  by `saveRoot` and read by `readRoot`, which refuses anything but version 1 and 32 bytes. The vault's file is the one place a device keeps the root at rest; **Wallet makes no wrapper of its own**
+  (0.7.x's `wallet/v2/unlock` wrappers, a device passcode through Argon2id and a passkey's PRF through HKDF, are gone and nothing of them is read).
 
 ## A sealed value
 

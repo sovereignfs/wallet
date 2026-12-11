@@ -1,5 +1,5 @@
 import { type Page, expect, test } from '@playwright/test';
-import { PASSWORD, addCardByTyping, emailFor, goTo, setUp, signUp } from './helpers';
+import { PASSPHRASE, addCardByTyping, emailFor, goTo, setUp, signUp } from './helpers';
 
 /**
  * The frame fits the window (DESIGN.md §26.2): what is taller than the window scrolls under the person's own wheel or finger, and the navigation runs to the
@@ -70,12 +70,14 @@ test('a device with no quick way to unlock is told so where Wallet opens', async
   const notice = page.getByText('Unlock faster on this device');
   await expect(page.getByRole('heading', { name: 'Cards', level: 1 })).toBeVisible();
   await expect(notice).toBeHidden();
+  // The way to unlock is taken away in Settings (the device vault's own "Erase data on this device", the one way there to end with none), and Cards says so.
   await goTo(page, 'Settings');
   await page.getByRole('button', { name: 'Change how this device unlocks' }).click();
-  await page.getByLabel('Your password').fill(PASSWORD);
-  await page.getByRole('button', { name: 'Continue' }).click();
-  await page.getByRole('button', { name: 'Remove', exact: true }).click();
-  await page.getByRole('button', { name: 'Not now' }).click();
+  await page.getByLabel('Passphrase').fill(PASSPHRASE);
+  await page.getByRole('button', { name: 'Unlock', exact: true }).click();
+  await page.getByRole('button', { name: 'Erase data on this device' }).click();
+  await page.getByRole('button', { name: 'Erase data', exact: true }).click();
+  await expect(page.getByText(/no quick way to unlock/)).toBeVisible({ timeout: 20_000 });
   await goTo(page, 'Cards');
   await expect(notice).toBeVisible();
 });

@@ -1,6 +1,6 @@
 {
   "name": "@sovereignfs/wallet",
-  "version": "0.7.1",
+  "version": "0.8.0",
   "private": true,
   "license": "AGPL-3.0-or-later",
   "repository": {
@@ -43,13 +43,12 @@
     "@libsql/client": "^0.18.0",
     "@sovereignfs/auth": "0.7.0",
     "@sovereignfs/config": "0.1.0",
-    "@sovereignfs/pwa": "0.3.0",
+    "@sovereignfs/pwa": "0.4.0",
     "@sovereignfs/sdk": "2.12.1",
-    "@sovereignfs/ui": "0.107.4",
+    "@sovereignfs/ui": "0.111.0",
     "better-auth": "1.7.27",
     "bwip-js": "4.9.1",
     "drizzle-orm": "^0.45.4",
-    "hash-wasm": "4.12.0",
     "idb": "^8.0.4",
     "next": "^16.4.3",
     "nodemailer": "10.3.1",

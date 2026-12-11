@@ -7,9 +7,9 @@
 ## Overview
 
 The heart of Wallet. **Since [RFC 0001](../rfcs/0001-wallet-on-the-suites-encryption.md) (2026-11-25) Wallet uses the suite's keys and the SDK's cipher**, as core and Shopper do: an app key from core
-(hosted) or from a vault of its own (standalone) wraps the **keyring root**, a random key the server keeps wrapped and each device keeps under its own passkey or passcode; each entry's key is derived from the root
+(hosted) or from a vault of its own (standalone) wraps the **keyring root**, a random key the server keeps wrapped and each device keeps under its own passkey or passphrase; each entry's key is derived from the root
 (HKDF), and the SDK's `encryptBytes` and `encryptContent` seal its shape, body and files. The device layer is what lets Wallet open with no signal. Tasks 3.1, 3.2, 3.4, 3.5, 3.9 and 3.12 built or planned
-the age design of 0.1.x and are superseded (➖); **3.6 to 3.8 are kept and re-rooted by 3.14**; 3.13 to 3.17 build the new design. **It comes before any table of the product**, so that no entry is ever written readable.
+the age design of 0.1.x and are superseded (➖); **3.6 to 3.8 are kept and re-rooted by 3.14**; 3.13 to 3.17 build the new design, and 3.18 puts the device's way to unlock into `@sovereignfs/pwa`'s device vault. **It comes before any table of the product**, so that no entry is ever written readable.
 
 ## Related
 
@@ -125,6 +125,8 @@ record it in the epic's Done as.
 **Accepts when:** in Chromium with the virtual authenticator (PRF on), unlocking offline works; with PRF off the option is not offered; a wrapper from
 one credential does not open with another.
 
+**Replaced by [3.18](#-318--the-device-vault-holds-the-root)** (0.8.0): `wrappers.ts` is gone, and the passkey is the device vault's. What follows is what 0.1.x built.
+
 **Done as:** `src/keyring/wrappers.ts`: a WebAuthn credential made for unlocking, the PRF output through HKDF as the key that wraps the vault key; tested against a virtual authenticator that computes PRF as WebAuthn does, and in Chromium with its own. **Real-device PRF support (DESIGN.md §33.3) is not checked yet:** where it is missing the passkey is not offered.
 
 #### ✅ 3.8 — Unlocking with a device passcode
@@ -139,6 +141,8 @@ the wrapper is deleted; Settings says a passcode is weaker than a passkey agains
 
 **Accepts when:** unlocking offline works; the fifth wrong passcode removes the wrapper and the key or a passkey still works; derivation takes under
 two seconds on a mid-range phone profile (Playwright's CPU throttling) or the parameters are revisited and the decision logged.
+
+**Replaced by [3.18](#-318--the-device-vault-holds-the-root)** (0.8.0): the device passcode of six characters is now the vault's passphrase of fourteen, and nothing is deleted after wrong tries. What follows is what 0.1.x built.
 
 **Done as:** Argon2id (64 MiB, three passes, `hash-wasm`) in a worker that falls back to the page, under a second layer from a non-extractable key; five wrong passcodes delete the wrapper, counted before each try. It takes well under two seconds here.
 
@@ -244,3 +248,22 @@ the passcode is the way in and no passkey is offered. Hosted, core's own lock (R
 **Accepts when:** the device check is recorded and unlocking by passkey works in a Chromium virtual authenticator and on the phones checked; or this task records the finding and the passcode stays the only way.
 
 **Done so far:** unlocking by passkey works in Chromium's virtual authenticator with PRF (`e2e/passkey.spec.ts`), re-rooted onto the keyring root. **The real-phone check is not done:** it needs an iPhone, an iPad and an Android phone.
+
+#### ✅ 3.18 — The device vault holds the root
+
+**Goal:** a device opens Wallet with a passkey or a passphrase through the suite's device vault (`sovereign`'s RFC 0012), not through a wrapper of Wallet's own. **Design:** §9.3. **Depends on:** 3.14.
+
+**Technical:** `@sovereignfs/pwa/device-vault` (0.4.0) and its screens in `@sovereignfs/ui` (0.111.0). `src/keyring/device-vault.ts`: one vault for each account on a device (`wallet-<account id>`), one record in it (`keyring-root`:
+the epoch and the root's 32 bytes), read and handed to the keyring with the vault shut straight after. Setup is the vault's (`DeviceVaultSetup`, a passphrase of at least 14 characters, a passkey beside it where the device
+can make one); the lock screen is its unlock screen; Settings holds "Unlocking this device" (`UnlockSection`: unlock first, then add or remove a passkey or change the passphrase, each asking for proof again; and a forgotten
+passphrase put right with the account proved again). The local store's version is 3: the upgrade drops the `unlock` store and the device key and failure counter that went with 0.7.x's passcode. Leaving the device deletes the vault
+with the store. `hash-wasm` and the Argon2id worker are gone.
+
+**Accepts when:** a passphrase and a passkey (Chromium's virtual authenticator, PRF on) each open the wallet with no network; a passkey with no PRF output is refused and the passphrase still opens it; a raw dump of the
+device vault's database holds neither the root (as bytes, hex, base64 or base64url) nor the passphrase; a passkey added later in Settings opens the wallet; a forgotten passphrase is put right with the account's password;
+a store from 0.7.x opens with the password and then sets the device up again; leaving the device deletes the vault.
+
+**Done as:** `src/keyring/device-vault.test.ts` (virtual authenticator that computes PRF in the test, an IndexedDB dump), `src/local/db.test.ts` (the version 2 to 3 upgrade), `src/local/leave.test.ts`, and the Playwright journeys in
+`e2e/passkey.spec.ts` and `e2e/lock.spec.ts`. **Not changed by this task, and still 3.17's:** the device check on real phones, which this makes possible. **Gaps in `@sovereignfs/ui` 0.111.0** found on the way, for `sovereign`: the
+vault's passphrase boxes keep their text in React state and the button waits for it, so **a password manager's fill that fires no event does nothing** (`e2e/autofill.spec.ts` has the test, marked `fixme`); and `DeviceVaultControl`'s
+"Erase data on this device" says it deletes everything Wallet keeps there, where Wallet's `onErase` removes only the way to unlock.

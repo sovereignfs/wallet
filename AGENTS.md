@@ -132,7 +132,7 @@ Tusk's rules, as they apply here, and Wallet's own. They describe the app as `DE
 - **The kind of an entry is in its sealed shape,** never a column. The server sees only `DESIGN.md` §8.5's list; a new column on `entry` is a design
   change.
 - **Keys stay in memory, non-extractable, and go at lock.** The suite's app key is the SDK's and Wallet never stores it; the keyring root and entry keys
-  are `CryptoKey`s with `extractable: false` once loaded, the root's bytes exist only while a wrapper is made for it and are overwritten; locking clears them,
+  are `CryptoKey`s with `extractable: false` once loaded, the root's bytes exist only while the device vault is made or read and are overwritten (**the vault holds the root as base64url text, which cannot be overwritten, so it is held only between the vault's opening and its shutting: `src/keyring/device-vault.ts` shuts it straight after every read**); locking clears them,
   the in-memory index, decrypted object URLs and screen state (§9.1). **A reload may open the wallet again only as §9.2 says** (the suite's key, the same tab,
   inside the lock times, `src/keyring/resume.ts`): never from a key Wallet stored, and never after a lock.
 - **The device's store holds ciphertext only:** IndexedDB, Cache Storage and the service worker cache never hold a plaintext entry, and **never
@@ -193,7 +193,7 @@ Tusk's rules, as they apply here, and Wallet's own. They describe the app as `DE
 As Tusk's: `pnpm install --frozen-lockfile` for every routine install; `pnpm-workspace.yaml` carries pnpm's settings and the Dockerfile copies it;
 pnpm refuses a release less than a day old and an install script nobody decided on (each in `allowBuilds` is decided in its task); an exception in
 `minimumReleaseAgeExclude` only for a package of ours, exact-pinned. Never accept pnpm's offer to add one. **Cryptographic dependencies**
-(`hash-wasm`, and `@sovereignfs/sdk`, whose cipher is the suite's) are pinned exactly and updated only in a PR of their own that reruns the format's test vectors.
+(`@sovereignfs/sdk`, whose cipher is the suite's, and `@sovereignfs/pwa`, whose device vault keeps the root on the device) are pinned exactly and updated only in a PR of their own that reruns the format's test vectors.
 
 ## Commands
 
@@ -214,7 +214,7 @@ pnpm refuses a release less than a day old and an install script nobody decided 
 
 `app/` routes (one signed-in page for every address of the area, `app/(app)/[...path]`, which the browser turns into a screen from the address), `src/core/`
 (portable: `vault/`, `entries/`, `sync/`; no React, Next.js, Node, DOM or `@sovereignfs/*`), `src/keys/` (the suite's key in the page, over both modes, and the SDK's
-cipher), `src/keyring/` (keys in memory, locking, unlock wrappers), `src/local/` (the device's store, the wallet, the sync loop), `src/server/` (entries and the wrapped
+cipher), `src/keyring/` (keys in memory, locking, unlocking through the device vault), `src/local/` (the device's store, the wallet, the sync loop), `src/server/` (entries and the wrapped
 keyring root: stores ciphertext, never imports `src/core/vault`), `src/barcode/` (drawing and
 scanning codes), `src/screens/` and `src/ui/` (the screens), `src/db/`, `src/auth/`, `src/crypto/` (the server's own key), `src/sovereign/` (core's notices and
 `People.deletePerson`), `src/admin/` (the operator's tool, bundled into `tools/`), `src/config/`, `src/security/`, `src/sw/`, `src/jobs/`, `src/limits/`, `src/access/` (the table of routes), `docs/specs/` (the

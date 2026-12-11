@@ -1,5 +1,5 @@
 import { type Page, expect, test } from '@playwright/test';
-import { addCardByTyping, emailFor, goTo, setUp, signUp, unlockWithPasscode } from './helpers';
+import { addCardByTyping, emailFor, goTo, setUp, signUp, unlockWithPassphrase } from './helpers';
 
 /**
  * Reloading (DESIGN.md §9.2): a reload keeps the wallet open, with a connection and within the lock times, with no lock screen in between, however the wallet was
@@ -72,7 +72,7 @@ test('after a lock, unlocking with the code, a reload keeps the wallet open', as
   // Twice round: a lock must leave what a later reload needs, every time.
   for (let i = 0; i < 2; i++) {
     await lockButton(page).click();
-    await unlockWithPasscode(page);
+    await unlockWithPassphrase(page);
     await page.reload();
     await expect(lockButton(page)).toBeEnabled({ timeout: 30_000 });
     await expect(page.getByRole('heading', { name: 'Corner shop' })).toBeVisible({
@@ -88,8 +88,8 @@ test('after the Lock button, a reload stays locked', async ({ page }) => {
   await page.reload();
   await staysLocked(page);
   // Using the lock screen is not using the wallet: it earns nothing.
-  await page.getByLabel('Passcode').click();
-  await page.getByLabel('Passcode').fill('half typed');
+  await page.getByLabel('Passphrase').click();
+  await page.getByLabel('Passphrase').fill('half typed');
   await page.reload();
   await staysLocked(page);
 });
@@ -107,11 +107,11 @@ test('a lock time that ran out while the page was away locks it', async ({ page 
   });
   await page.goto('/');
   await staysLocked(page);
-  await page.getByLabel('Passcode').click();
+  await page.getByLabel('Passphrase').click();
   await page.reload();
   await staysLocked(page);
   // And from the code on, a reload keeps it open again.
-  await unlockWithPasscode(page);
+  await unlockWithPassphrase(page);
   await page.reload();
   await expect(lockButton(page)).toBeEnabled({ timeout: 30_000 });
 });
@@ -134,7 +134,7 @@ test('a new tab asks again, and once opened keeps open across its own reloads', 
   const next = await context.newPage();
   await next.goto('/');
   await staysLocked(next);
-  await unlockWithPasscode(next);
+  await unlockWithPassphrase(next);
   await next.reload();
   await expect(lockButton(next)).toBeEnabled({ timeout: 30_000 });
 });

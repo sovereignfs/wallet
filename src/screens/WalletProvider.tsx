@@ -11,6 +11,7 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react';
+import type { DeviceVault } from '@sovereignfs/pwa/device-vault';
 import { importRoot } from '../core/vault';
 import { IDENTITY_KEY } from '../identity';
 import { suiteCipher } from '../keys/cipher';
@@ -28,7 +29,7 @@ import {
   stillOpen,
   writeMark,
 } from '../keyring/resume';
-import { type Material, unlockMethods } from '../keyring/wrappers';
+import { type Material, walletDeviceVault } from '../keyring/device-vault';
 import { type LocalDatabase, openLocal } from '../local/db';
 import { type LoopEnv, SyncLoop, browserEnv } from '../local/loop';
 import * as store from '../local/store';
@@ -45,12 +46,12 @@ export type AccountResult =
  * `useEntries()` for what is open.
  *
  *  - `starting`          the store is being opened
- *  - `needs-connection`  this device has no way to unlock (a passkey or passcode) and the suite's key cannot be opened now: the first time on a device needs a network
- *  - `locked`            this device holds no root: a passkey or passcode, or the suite's key, opens it
+ *  - `needs-connection`  this device has no way to unlock (its device vault) and the suite's key cannot be opened now: the first time on a device needs a network
+ *  - `locked`            this device holds no root: a passkey or the passphrase, or the suite's key, opens it
  *  - `unlocked`
  *
- * **Setting up** (`settingUp`) is the one time the root's bytes are in hand on a device with no way to unlock it: Wallet asks for a passkey or a passcode while it
- * has them, and lets them go (§9.3).
+ * **Setting up** (`settingUp`) is the one time the root's bytes are in hand on a device with no way to unlock it: Wallet asks for a passphrase, and a passkey where
+ * the device has one, while it has them, and lets them go (§9.3).
  */
 export type Stand = 'starting' | 'needs-connection' | 'locked' | 'unlocked';
 
@@ -61,6 +62,8 @@ export interface WalletContext {
   readonly keyring: Keyring;
   readonly db: LocalDatabase;
   readonly loop: SyncLoop;
+  /** This account's device vault on this device: the way it unlocks with no connection (`src/keyring/device-vault.ts`). Shut except while it is used. */
+  readonly device: DeviceVault;
   readonly timers: LockTimers;
   /** Changes this device's lock timers. */
   setTimers(timers: LockTimers): Promise<void>;
@@ -107,6 +110,7 @@ interface Parts {
   readonly keyring: Keyring;
   readonly wallet: Wallet;
   readonly loop: SyncLoop;
+  readonly device: DeviceVault;
 }
 
 export function WalletProvider({
@@ -176,13 +180,15 @@ export function WalletProvider({
       const env: LoopEnv = browserEnv(accountId);
       const loop = new SyncLoop(wallet, env);
       made.loop = loop;
+      // Made here and read from nowhere until it is used: it touches neither the page nor IndexedDB before then.
+      const device = walletDeviceVault(accountId);
       if (cancelled) {
         keyring.close();
         db.close();
         return;
       }
       setTimersState(lock);
-      setParts({ db, keyring, wallet, loop });
+      setParts({ db, keyring, wallet, loop, device });
       // A reload within the lock times, or a page just signed in to, is about to open: it is held blank, so that no lock screen flashes, for as long as the
       // account's key takes to answer and no longer.
       const mark = readMark(accountId);
@@ -214,10 +220,10 @@ export function WalletProvider({
         }
         if (state === 'locked') {
           // What a reload would go by goes with every lock: after one, the wallet asks, reload or not (DESIGN.md §9.2). The account's key itself stays for the
-          // session, so that a reload can reopen what a passkey or passcode opens next, and goes at sign-out.
+          // session, so that a reload can reopen what a passkey or the passphrase opens next, and goes at sign-out.
           forgetResume(accountId);
           if (reason === 'sign-out') void keysRef.current.forget();
-          // And a setup that was under way ends here: the root's bytes it held for a new passkey or passcode go too.
+          // And a setup that was under way ends here: the root's bytes it held for a new passkey or passphrase go too.
           setSetupMaterial((held) => {
             held?.raw.fill(0);
             return null;
@@ -280,6 +286,8 @@ export function WalletProvider({
         window.removeEventListener('storage', gone);
         loop.stop();
         keyring.close();
+        // Whatever of the device vault is open is shut, and its hold on the page's timers let go.
+        device.lock();
         db.close();
       };
     })();
@@ -303,7 +311,7 @@ export function WalletProvider({
     async (material) => {
       if (!parts) return;
       // With no way to unlock this device yet, setup keeps a copy of the root's bytes to make one from (§9.3).
-      if ((await unlockMethods(parts.db)).length === 0) {
+      if (!(await parts.device.exists().catch(() => false))) {
         setSetupMaterial({ raw: new Uint8Array(material.raw), epoch: material.epoch });
         setSettingUp(true);
       }
@@ -338,15 +346,15 @@ export function WalletProvider({
 
   // The account's key opens the wallet without asking in two cases, and in no other: the person has just proved the account in this tab (signed in, or came back
   // from Sovereign's release), or the page was reloaded within the lock times (DESIGN.md §9.2). Both need the server. Everything else is the lock screen: a
-  // passkey or a passcode, with no network, or the account proved again.
+  // passkey or the passphrase, with no network, or the account proved again.
   useEffect(() => {
     if (!parts || parts.keyring.state === 'unlocked' || settingUp) return;
     if (keys.current.state === 'checking') return;
     let cancelled = false;
-    // Whether this run still has the say: not replaced by a newer one, and the wallet not opened meanwhile by a passkey, a passcode or the lock screen.
+    // Whether this run still has the say: not replaced by a newer one, and the wallet not opened meanwhile by a passkey, the passphrase or the lock screen.
     const mine = () => !cancelled && parts.keyring.state !== 'unlocked';
     void (async () => {
-      const wrappers = await unlockMethods(parts.db);
+      const hasWay = await parts.device.exists().catch(() => false);
       const held = await store.localValue<LockTimers>(parts.db, 'lockTimers', DEFAULT_TIMERS);
       if (!mine()) return;
       const state = keys.current.state;
@@ -373,7 +381,7 @@ export function WalletProvider({
       // Not opened: nothing is left that would open it later without being asked. A sign-in that found no network waits for it.
       clearMark(accountId);
       if (state !== 'offline') clearArrival();
-      setStand(wrappers.length === 0 && state === 'offline' ? 'needs-connection' : 'locked');
+      setStand(!hasWay && state === 'offline' ? 'needs-connection' : 'locked');
     })();
     return () => {
       cancelled = true;

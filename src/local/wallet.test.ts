@@ -229,7 +229,7 @@ describe('two devices', () => {
     const planted = ['Secret Gym Name', 'PLANTED-PAYLOAD-12345', 'PLANTED-NOTE', 'card'];
     const everything: string[] = [];
     for (const d of [a, b]) {
-      for (const name of ['meta', 'unlock', 'entries', 'outbox', 'refused', 'local'] as const)
+      for (const name of ['meta', 'entries', 'outbox', 'refused', 'local'] as const)
         for (const value of await d.db.getAll(name))
           everything.push(
             JSON.stringify(value, (_k, v) =>

@@ -48,12 +48,12 @@ is migrated. Its interface is designed anew (§26).
 
 The owner's direction: **everything is planned now, the MVP is phase 1, and the rest follows a release at a time.**
 
-| Phase                               | Release | What it delivers                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| ----------------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **1, the MVP: cards and documents** | 0.1.0   | A full PWA, alone or hosted; sign-in, locally and through core; the suite's keys and a recovery kit; locking with a passkey or a device passcode; the three tiers, shapes and fully offline mode; sync; family members; **cards** with every code format, scanning and full-screen display; **ID documents** with scans and expiries; the Due panel; an encrypted backup file, a readable export, and encrypted backup to git; devices; deletion. |
-| **2, Health**                       | 0.2.0   | Measurements with BMI and charts; lab reports with structured results, unit conversion and trends per test; the medical ID, allergies, conditions, medications and vaccinations; the **journal** of symptoms and mood; the **medical summary** and the **doctor's report** as printable pages; receiving files from other apps.                                                                                                                   |
-| **3, Out into the world**           | 0.3.0   | The **business card** (vCard QR, `.vcf`, the share sheet, an optional public page) and received contacts; **Apple Wallet and Google Wallet** passes for business cards and cards; **NFC tags** on Android; watermarked copies of documents; `.pkpass` import; insurance, tickets and secure notes; **one-off encrypted share links**; reminders while Wallet is closed, opt-in.                                                                   |
-| **4, Sharing and native**           | 0.4.0+  | Sharing entries end to end with family members' own accounts; a portable core and a native shell, for what only a native app can do (§31).                                                                                                                                                                                                                                                                                                        |
+| Phase                               | Release | What it delivers                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| ----------------------------------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **1, the MVP: cards and documents** | 0.1.0   | A full PWA, alone or hosted; sign-in, locally and through core; the suite's keys and a recovery kit; locking with a passkey or a device passphrase; the three tiers, shapes and fully offline mode; sync; family members; **cards** with every code format, scanning and full-screen display; **ID documents** with scans and expiries; the Due panel; an encrypted backup file, a readable export, and encrypted backup to git; devices; deletion. |
+| **2, Health**                       | 0.2.0   | Measurements with BMI and charts; lab reports with structured results, unit conversion and trends per test; the medical ID, allergies, conditions, medications and vaccinations; the **journal** of symptoms and mood; the **medical summary** and the **doctor's report** as printable pages; receiving files from other apps.                                                                                                                     |
+| **3, Out into the world**           | 0.3.0   | The **business card** (vCard QR, `.vcf`, the share sheet, an optional public page) and received contacts; **Apple Wallet and Google Wallet** passes for business cards and cards; **NFC tags** on Android; watermarked copies of documents; `.pkpass` import; insurance, tickets and secure notes; **one-off encrypted share links**; reminders while Wallet is closed, opt-in.                                                                     |
+| **4, Sharing and native**           | 0.4.0+  | Sharing entries end to end with family members' own accounts; a portable core and a native shell, for what only a native app can do (§31).                                                                                                                                                                                                                                                                                                          |
 
 **0.1.0 is a cut of phase 1** (decision log, 2026-11-13): the foundation, sign-in locally and through core, the whole encryption design (vault, keys,
 unlocking, sync of the `synced` tier), and **QR cards**. Family members, files and photos, the other tiers, documents and Due, backups, notices and mail,
@@ -169,7 +169,7 @@ As Tusk's: `app/` for routes, `src/` for everything else, tests beside the code.
 | `src/core/vcard/`               | vCard and MECARD writing and reading (§19) — pure                                                                                    |
 | `src/core/search/`              | Search over what is open (§26.4) — pure                                                                                              |
 | `src/keys/`                     | One interface over both modes: the suite's key (`appKeys` hosted, `localVault` standalone), the keyring root (§7, §9) — browser only |
-| `src/keyring/`                  | The browser's keyring: unlock, lock, idle timers, passkey and passcode wrappers (§9) — browser only                                  |
+| `src/keyring/`                  | The browser's keyring: unlock, lock, idle timers, unlocking through the device vault (§9.3) — browser only                           |
 | `src/local/`                    | The device store over IndexedDB, the outbox, the sync loop, file prefetch, the in-memory index (§11) — browser only, **from Tusk**   |
 | `src/media/`                    | Images in the browser: decode, orient, strip metadata, re-encode; PDF page rendering (§11.6) — browser only                          |
 | `src/barcode/`                  | Drawing (bwip-js) and scanning (BarcodeDetector, then zxing-wasm) codes (§13) — browser only                                         |
@@ -258,7 +258,7 @@ that cannot be exported. **Wallet never sees the account key,** so a compromised
   value** that never leaves the browser and unwraps the account key.
 
 **The app key wraps one more key, the keyring root** (§8.1): 32 random bytes made by the account's first device, kept on the server only wrapped under the app key, and held by each device
-under its own unlock wrapper (§9.3). The app key itself cannot be exported and opens only through the suite (the SDK fetches the session's secret from the server on every open), so **the
+in its own device vault (§9.3). The app key itself cannot be exported and opens only through the suite (the SDK fetches the session's secret from the server on every open), so **the
 root is what lets Wallet open with no signal.**
 
 ### 7.2 The recovery kit
@@ -269,7 +269,7 @@ password and a lost kit lose the wallet for good.** Hosted: core's kit and passk
 
 ### 7.3 Ways to unlock
 
-- **On a device that has been set up:** a passkey (Face ID, a fingerprint) or a device passcode, offline and every time (§9.3).
+- **On a device that has been set up:** a passkey (Face ID, a fingerprint) or a device passphrase, offline and every time (§9.3).
 - **To bring the root to a new device, or after a reset:** the suite's key. Standalone, the password at sign-in and, after a reset, the kit. Hosted, core's: its password, passkeys (PRF), kit and lock.
 
 ### 7.4 What the server keeps
@@ -297,7 +297,7 @@ Device stores are emptied at their next sync (task 3.11).
 ```
  account key  ── wraps ─▶  app key  (AES-GCM, random, Wallet's own; cannot be exported; opens only through the suite)
                               │ AES-256-GCM wrap, bound to account and epoch (the server keeps it: keyring)
-                  keyring root  (32 random bytes, one per account and epoch; held by each device under its unlock wrapper, §9.3)
+                  keyring root  (32 random bytes, one per account and epoch; held by each device in its device vault, §9.3)
                               │ HKDF-SHA-256, info "wallet/v2/entry|<account id>|<entry id>"
                   entry key  (32 bytes; the SDK's "document key"; derived, never stored)
                               │ importDocumentKey: an HKDF key that cannot be exported
@@ -381,9 +381,9 @@ name and email, and in phase 3 push subscriptions and published cards. **It neve
 When unlocked, the browser holds in memory the **keyring root**, as a non-extractable HKDF `CryptoKey`, and, as they are used, **entry keys** derived from it (the SDK's document keys, held as
 non-extractable `CryptoKey`s), and the **opened entries** in an in-memory index (§11.1). Locking drops all of it: the root, the keys, the index, every rendered page's data (the app navigates to
 the lock screen and clears its state), and every object URL of a decrypted file. **A lock does not take the suite's app key** (the owner's
-decision, 2026-11-26): the SDK keeps it for the session, wrapped by the session's secret, and it goes at sign-out or when the session ends. The lock screen still asks: a passkey, a passcode, or
+decision, 2026-11-26): the SDK keeps it for the session, wrapped by the session's secret, and it goes at sign-out or when the session ends. The lock screen still asks: a passkey, a passphrase, or
 the account proved again (the password, or Sovereign's release). **So a lock is held by the app, not by a missing key:** someone able to run script in the signed-in browser (in its developer
-tools, say) could open the wallet without the passkey or passcode, as in every app of the suite. The root is never kept in the clear: a device keeps it only under an unlock wrapper (§9.3).
+tools, say) could open the wallet without the passkey or passphrase, as in every app of the suite. The root is never kept in the clear: a device keeps it only in its device vault (§9.3).
 
 **Sync runs while locked:** the outbox drains and pulls arrive, since the store holds ciphertext only.
 
@@ -392,13 +392,13 @@ tools, say) could open the wallet without the passkey or passcode, as in every a
 - **After a time without use:** 1, 5 (the default), 15 or 60 minutes, set per device.
 - **When Wallet is hidden** (another app, the screen off): at once, after 1 minute (the default), or never.
 - **By hand:** the lock button in the header.
-- **At sign-out,** and what the SDK keeps of the app key opens nothing once the session ends. The device's store, wrappers included, is erased with it, unless
+- **At sign-out,** and what the SDK keeps of the app key opens nothing once the session ends. The device's store and its device vault are erased with it, unless
   the person keeps it for changes not yet sent (§11.8).
 - **Hosted:** core's own lock (`sovereign`'s RFC 0006) is to close the app key too. **Wallet's side of it is not built,** so core's lock does not close an
   open wallet today.
 
-Tabs share one lock (BroadcastChannel): unlocking or locking one does the same in every tab of the account. **A device with no wrapper set has nothing to come back with**: its lock needs the
-suite's key, which needs a connection, so setup asks for a passkey or a passcode and says why.
+Tabs share one lock (BroadcastChannel): unlocking or locking one does the same in every tab of the account. **A device with no device vault has nothing to come back with**: its lock needs the
+suite's key, which needs a connection, so setup asks for a passphrase (and offers a passkey beside it) and says why.
 
 **The two times are kept by the clock as well as by timers.** A page the system suspends (a phone in a pocket, a closed laptop) runs no timer, so while it is
 unlocked Wallet reads the clock when the page comes back, at every touch, once a second, and before it lets a new tab in, and locks if a time has run out
@@ -406,33 +406,41 @@ or the clock has been set back.
 
 **A reload is not a lock** (the owner's decision, 2026-11-26). The keys still live only in the page's memory, so a reloaded page has none; but it opens again **by the suite's key, without
 asking, when all of this holds**: it is the same tab; the server can be asked; the SDK still keeps the key for the session; the wallet was not locked; and neither lock time has run out, counting
-the idle time from the last use and the hidden time from when the page was left. **However the wallet had been opened** (password, passkey or passcode), a reload keeps it open. For that the tab
+the idle time from the last use and the hidden time from when the page was left. **However the wallet had been opened** (password, passkey or passphrase), a reload keeps it open. For that the tab
 keeps two times in `sessionStorage`, written only while the wallet is unlocked and removed by every lock, and **no key** (`src/keyring/resume.ts`). It errs toward locking. So: **a new tab asks**,
-**"at once" when hidden makes a reload ask**, so does a lock time that ran out while the page was away, and **with no network a reload asks** for the passkey or passcode. What a browser restores
+**"at once" when hidden makes a reload ask**, so does a lock time that ran out while the page was away, and **with no network a reload asks** for the passkey or passphrase. What a browser restores
 with a tab (reopening a closed one) is within the same times. This asks no more of a device than leaving the page open would: within those times the wallet would still have been unlocked. The two
 times are the tab's own and use the device's clock: someone able to run script in the page, or to set the clock back, can change them (§9.1).
 
 ### 9.3 Ways to unlock
 
-Each device keeps one or more **unlock wrappers** in its store: the root, wrapped by something only this device and person can produce. They are 0.1.x's wrappers with a new root.
+Each device keeps one **device vault** for the account: `@sovereignfs/pwa/device-vault` (`sovereign`'s RFC 0012), an encrypted IndexedDB database of its own, `sovereign-device-vault:wallet-<account id>`,
+that holds one record, the keyring root. Wallet keeps no unlock wrappers of its own. **The vault is open only for as long as one unlock takes:** a passkey or the passphrase opens it, Wallet reads the
+root, gives it to the keyring and shuts the vault again at once (`src/keyring/device-vault.ts`). The keyring's own times (§9.2) hold the rest, and a reload is still not a lock.
 
-| Way                                                 | How                                                                                                                                                                                                     |
-| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Passkey (Face ID, a fingerprint, Windows Hello)** | A WebAuthn credential made for unlocking, with the **PRF extension**. Its output for the salt `"wallet/v2/unlock"`, through HKDF, is an AES-256-GCM key that wraps the root                             |
-| **Device passcode**                                 | At least 6 characters (digits allowed). Argon2id (64 MiB, 3 passes, `hash-wasm`) of it and a random salt is a key that wraps the root, which is then wrapped again under a device key kept in the store |
-| **The suite's key** (online)                        | Standalone, the password at sign-in; hosted, core's release. It fetches the wrapped root and opens it with the app key, so a new device, or one with no wrapper, gets the root                          |
-| **Recovery kit** (standalone, after a reset)        | The typed kit opens the account key again, and with it the app key and the root                                                                                                                         |
+| Way                                                 | How                                                                                                                                                                                                                                 |
+| --------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Passkey (Face ID, a fingerprint, Windows Hello)** | A WebAuthn credential made for the vault, with the **PRF extension**. Its output, through HKDF, is an AES-256-GCM key that wraps the vault's key. The vault asks for it on a tap, and **refuses a passkey that gives no output**    |
+| **Device passphrase**                               | At least 14 characters. PBKDF2-SHA-256 (600 000 passes) of it and a random salt is an AES-256-GCM key that wraps the vault's key. It always opens the vault, so it is **not optional**: a vault of passkeys alone is lost with them |
+| **The suite's key** (online)                        | Standalone, the password at sign-in; hosted, core's release. It fetches the wrapped root and opens it with the app key, so a new device, or one with no vault, gets the root                                                        |
+| **Recovery kit** (standalone, after a reset)        | The typed kit opens the account key again, and with it the app key and the root                                                                                                                                                     |
 
-- **Setup offers the passkey first** where `PublicKeyCredential.getClientCapabilities()` reports PRF, and the passcode otherwise. A device can have both. **A passkey that gives no PRF output on
-  a device is not offered there**; the passcode is. This needs a device check (RFC 0001).
-- **Five wrong passcodes** delete that device's passcode wrapper; the person then unlocks with a passkey or the suite's key, and may set a new passcode.
-- **A passcode is weaker than a passkey** against someone who copies the browser's store and guesses offline. Settings says so.
+- **Setup asks for a passphrase and offers a passkey beside it,** where the device can make one. A passkey that gives no PRF output is refused with a plain message; the passphrase is what is left.
+- **Changing it needs the vault open.** In Settings the person unlocks it first (a passkey or the passphrase), and each change (add or remove a passkey, change the passphrase) asks them to prove it again.
+  **A forgotten passphrase** is put right from Settings too: the account is proved again (the password, or Sovereign's release), the root is read from the suite's key, and a new vault replaces the old.
+- **There is no count of wrong passphrases and nothing is deleted for them** (0.1.x deleted a passcode wrapper after five). A guess at a copied store costs PBKDF2's price each; the 14-character minimum is
+  the answer to a weak one, and a passkey the better one. A person locked out of both has the account: the password opens the wallet.
+- **The root is a string while the vault is open.** The vault keeps JSON records, so the root travels as base64url text, which JavaScript cannot overwrite. Its bytes and key are overwritten or
+  non-extractable as before; the text waits for the collector. Script running in the page in that moment can read it (the vault's own limit, RFC 0012 §6), and it is a moment: the vault is shut straight after.
+- **One vault per account on a device, deleted with the store** when the person leaves the device without keeping it (§11.8) or deletes the account. A kept store keeps its vault.
 - **The unlock passkey is not the sign-in passkey.** A person may have both; Settings lists them apart.
+- **A device from before this version has no vault.** The upgrade drops the old wrappers, since a passcode of six digits cannot be a passphrase of fourteen characters; the lock screen asks for the
+  password once, and the wallet opens on the step that sets the device up again (the passphrase, and a passkey beside it) before it shows anything.
 
 ### 9.4 Signing in and unlocking
 
 Signing in proves the account to the server and needs a network, and **signing in also opens the suite's key** (a password derives the unlocking value; hosted, core releases the app key), which is what
-fetches the root onto a device. **Unlocking proves the key to the device and happens after every lock** (a reload within the lock times is none, §9.2), offline, with the wrapper. So day to day, **Face ID is the way in**, as the owner asked, and
+fetches the root onto a device. **Unlocking proves the key to the device and happens after every lock** (a reload within the lock times is none, §9.2), offline, with the device vault. So day to day, **Face ID is the way in**, as the owner asked, and
 the password is the way back in after a new device or a reset. Hosted, signing in through Sovereign is one redirect and the key's release another, **one press on the lock screen** (Unlock
 through Sovereign), which core answers without asking while its session is unlocked; **for that the page must send its origin as the referrer** (§30). **Only core's
 answer is that proof:** a page that left for core and came back without one stays locked. Nothing of the wallet depends on a file the person must keep: the
@@ -542,9 +550,8 @@ The design goal is Tusk's: **a person does not feel any of this.** The shape is 
 ### 11.1 The model
 
 - **The device holds,** in IndexedDB through `idb`, one database per account (`wallet-<account id>`): every entry's row as the server has it (shape,
-  key epoch, body for Synced and Device only entries, version), the files of Synced and held Device only entries, the unlock wrappers (the root, wrapped), the
-  device's id, the cursor, the outbox, and for each entry the **base** (the last version agreed with the server) for merging (§11.5). **Everything in it is
-  ciphertext,** as the owner asked: device-only data is encrypted at rest too, and the root is there only under a wrapper (§9.3).
+  key epoch, body for Synced and Device only entries, version), the files of Synced and held Device only entries, the device's id, the cursor, the outbox, and for each entry the **base** (the last version agreed with the server) for merging (§11.5). **Everything in it is
+  ciphertext,** as the owner asked: device-only data is encrypted at rest too, and the root is kept only in the device vault, a database of its own (§9.3).
 - **Unlocked, the browser opens what it holds into an in-memory index:** shapes of every entry, bodies as they are needed (all of them for search, in
   the background after unlocking). Screens read the index.
 - **A write** is sealed in memory, written to the store and the outbox in one IndexedDB transaction, and applied to the index. The loop sends it.
@@ -612,7 +619,7 @@ is edited offline.** On iPhone, sync happens only while Wallet is open.
 
 ### 11.8 First load, sign-out, an ended session
 
-- **First load** on a device pulls shapes first, then bodies, then files, in pages; the wallet unlocks as soon as the root is on the device (a wrapper, or fetched once).
+- **First load** on a device pulls shapes first, then bodies, then files, in pages; the wallet unlocks as soon as the root is on the device (from the device vault, or fetched once).
 - **Sign-out asks** when the device holds device-only entries or unsent changes: **"Sign out and keep this device's encrypted data"** (the default:
   the store stays, for the same account to open after signing in again) or **"Sign out and erase this device"**, which names how many device-only
   entries will be lost. With neither, sign-out erases the store. **Either way the device forgets who was signed in,** so that nothing opens a kept store
@@ -1198,7 +1205,7 @@ Designed anew, with `@sovereignfs/ui`.
 
 1. **Welcome:** what Wallet is, and "Your wallet is encrypted in your browser. Keep your recovery kit: it is the way back if you forget your password."
 2. **Your recovery kit** (standalone; hosted, core's): shown once, to print or save, and confirmed (§7.2).
-3. **Unlocking this device:** a passkey (offered first where PRF exists), a passcode, or both, **at least one**, since without one a restart with no signal cannot open the
+3. **Unlocking this device:** a passphrase, and a passkey beside it where PRF exists, since without a passphrase a restart with no signal cannot open the
    wallet (§9.2); the lock timers. This is where the device first makes the keyring root (§8.1).
 4. **Where things live:** the defaults per kind, or fully offline (§10.6, §10.7).
 5. **Install Wallet:** the platform's way to install, and persistent storage requested.
@@ -1244,8 +1251,7 @@ favourite, archive, delete (with **Undo** for ten seconds, then a tombstone).
   is released. **No entry, decrypted or not, is ever in the service worker's cache.**
 - **The manifest** has shortcuts (Cards, Add a card, and in phase 2 Journal entry, Weigh in), `display: standalone`, theme colours from the tokens.
 - **Share target (phase 2, where supported — Android):** sharing an image, a PDF, a `.vcf` or a `.pkpass` to Wallet opens "Add to Wallet" with the
-  file; the service worker holds the shared file in memory (or, if the wallet is locked, in a store encrypted under a key wrapped like the unlock
-  wrappers, deleted after use) until unlocking.
+  file; the service worker holds the shared file in memory (or, if the wallet is locked, in a store encrypted under a key the device vault keeps, deleted after use) until unlocking.
 - **The camera** (scanning, page capture) and **Wake Lock** (showing a card) ask for permission only when used.
 
 ### 26.7 Design system
@@ -1267,7 +1273,7 @@ Imported from `@sovereignfs/ui` directly, pinned exactly; style with `--sv-*` to
 
 - **Profile:** name and email (§6.1); units for health (phase 2).
 - **Security:** the password and the recovery kit (change, make a new kit: the suite's; hosted, core's), rotate everything (a new root, §7.5), reset wallet; this
-  device's unlock methods (passkey, passcode) and lock timers (§9.2); devices (rename, remove; §6.3).
+  device's unlock methods (passkey, passphrase) and lock timers (§9.2); devices (rename, remove; §6.3).
 - **Storage:** fully offline (§10.7); default tier per kind (§10.6); this device: persistent storage granted or not, space used and quota, entries
   held here, lost entries; the Safari message (§10.8).
 - **Backup:** make and restore a backup file, the reminder interval (§23.2); git backup: connect, mode, last and next, restore (§23.3); readable
@@ -1300,7 +1306,7 @@ last.
   deletion, and nothing here stands in for a password (a session made a moment ago once did, and proved only that core's session was alive). It is reached
   from **core's account-deleted notice** (§25.2), answered `200` only once rows and files are gone. **Only the device a deletion is made on erases its
   store: no other device does, and hosted, where it is made at core, none does.** Unless the person signed out there before the deletion (§11.8), each keeps
-  its copy, which its wrappers still open, until the site's data is cleared; Settings and the lock screen say so. ⏭ Erasing them is not built: a device is answered
+  its copy, which its passkey or passphrase still opens, until the site's data is cleared; Settings and the lock screen say so. ⏭ Erasing them is not built: a device is answered
   `401`, as for an ended session, and the server keeps nothing of a deleted account to tell the two apart.
 - A test seeds one row of every table and a file for the person and a second person, and finds nothing of the first after, the second intact. A new
   table that holds something of a person fails it until it is handled.
@@ -1348,9 +1354,9 @@ Beyond better-auth's, in the auth store.
 
 ### 29.4 The device's store
 
-IndexedDB `wallet-<account id>`, through `idb`, object stores: `meta` (device id, cursor, mode), `unlock` (wrappers, §9.3), `entries`
+IndexedDB `wallet-<account id>`, through `idb`, object stores: `meta` (device id, cursor, mode), `entries`
 (the server's row, the base for merging), `files` (ciphertext as `Blob`s), `outbox`, `pending_files`, `local` (this device's lock timers, last backup
-file). A schema version with upgrade steps, tested with fake-indexeddb.
+file). A schema version with upgrade steps, tested with fake-indexeddb. The device vault is a database of its own, kept by the package (§9.3).
 
 ### 29.5 Limits
 
@@ -1363,7 +1369,7 @@ sentence.
 
 ### Security
 
-As Tusk's §24: a strict CSP with a per-request nonce, `connect-src 'self'`, `script-src` with `'wasm-unsafe-eval'` for zxing-wasm and hash-wasm (and
+As Tusk's §24: a strict CSP with a per-request nonce, `connect-src 'self'`, `script-src` with `'wasm-unsafe-eval'` for zxing-wasm and libsodium's Argon2id (and
 nothing else unsafe), `worker-src 'self'` for pdf.js's worker, `img-src 'self' blob: data:` for decrypted images, no `'unsafe-inline'`; nothing
 third-party loads; what people write is rendered as text, never HTML; `Permissions-Policy` allowing camera and wake lock for the app's own origin
 only; `Referrer-Policy: strict-origin-when-cross-origin`, since core releases an app's key silently only when the browser names the app's origin (sdk §9.3), and `no-referrer`
@@ -1378,7 +1384,7 @@ the encryption design before 1.0** (§33).
 ### Licence
 
 AGPL-3.0-or-later, since it bundles `@sovereignfs/ui`. `idb` (ISC), `bwip-js` (MIT), `zxing-wasm` (MIT, with
-zxing-cpp Apache-2.0), `hash-wasm` (MIT), `pdfjs-dist` (Apache-2.0), and in phase 3 `pdf-lib` (MIT), `fflate` (MIT) and the pass signer are checked in
+zxing-cpp Apache-2.0), `pdfjs-dist` (Apache-2.0), and in phase 3 `pdf-lib` (MIT), `fflate` (MIT) and the pass signer are checked in
 the tasks that add them, and their licences shipped in the image.
 
 ### Deployment
@@ -1407,8 +1413,8 @@ docker run -v wallet:/data -e WALLET_DB_DIALECT=sqlite -e WALLET_SQLITE_URL=file
 - **The encryption:** known-answer tests for the derivation (a fixed root and ids give fixed entry keys), the document ids and the padding buckets; tampering with a byte,
   the id, the version, or moving a value to another entry, part or account fails to open; **the suite's marker test** (a random marker in a title, a name and a file, in plain,
   base64 and hex, found in no row, file or dump the server or the device keeps); the spec's vectors pass in Node and in the browser (Playwright).
-- **The keyring:** each unlock way; the idle and hidden locks on a mocked clock; locking clears the index, object URLs and keys; five wrong passcodes
-  remove the wrapper; a raw dump of IndexedDB holds no plaintext (a test greps it for every seeded title and value).
+- **The keyring:** each unlock way (the vault's passphrase and passkey, with and without PRF output); the idle and hidden locks on a mocked clock; locking clears the index, object URLs and keys; a wrong
+  passphrase is refused and the vault is shut after every unlock; a raw dump of IndexedDB, the vault's included, holds no plaintext (a test greps it for every seeded title and value).
 - **Tiers:** every move of §10.4; the server refuses a body for a Device only entry, a tier change from a non-holder, any body in fully offline mode;
   an Online only entry never reaches IndexedDB, Cache Storage or the service worker cache (Playwright inspects each).
 - **Sync:** a replay, a lost answer, a stale edit merged field by field with the toast and Undo, an edit against a delete, two devices, a wiped
@@ -1421,7 +1427,7 @@ docker run -v wallet:/data -e WALLET_DB_DIALECT=sqlite -e WALLET_SQLITE_URL=file
 - **The data layer** on sqld, a `file:` database and PostgreSQL; **jobs** twice and from two processes doing the work once.
 - **Sign-in** against the fake Sovereign, **notices** against `createFakeCore`, **mail** against a fake SMTP server, **GitHub** against the in-memory
   provider; no test reaches the internet.
-- **Playwright** in Chromium and WebKit, at desktop and phone widths, with a virtual WebAuthn authenticator (PRF on) and a mocked camera stream: sign-up with the recovery kit shown once; unlock by passkey and by passcode, offline after a restart; scan a card from a test image and show it; add a passport with two pages,
+- **Playwright** in Chromium and WebKit, at desktop and phone widths, with a virtual WebAuthn authenticator (PRF on) and a mocked camera stream: sign-up with the recovery kit shown once; unlock by passkey and by passphrase, offline after a restart, a passkey added later in Settings; scan a card from a test image and show it; add a passport with two pages,
   offline, and see it on a second browser context; move it to Device only and see the shape elsewhere; wipe a context's storage and see it lost, then
   restore from a backup file.
 - **A seed** (`pnpm seed`, Node, using the same core): an account whose password is in `seed/` for development only, Me and two family
@@ -1481,7 +1487,7 @@ None waits on a decision. These wait on an input:
 1. **The test catalogue and its conversion factors** (§16.5) are reviewed by someone medically literate before 0.2.0; the owner arranges it.
 2. **An Apple Developer account and a Google Wallet issuer account** are needed to test passes (§20) before 0.3.0; the owner provides them, or the
    tasks are tested against signed fixtures and released marked as untested with real wallets.
-3. **WebAuthn PRF support** is checked again on real devices when 3.7 is built (§9.3), and the setup's wording follows what is found.
+3. **WebAuthn PRF support** is checked on real devices (an iPhone and an Android phone, installed, in airplane mode), which is `sovereign`'s device check for the device vault (RFC 0012, §9), run here (§9.3); the setup's wording follows what is found.
 4. **An independent review** of the vault format and keyring before 1.0 (§30); who does it is the owner's to arrange.
 
 ## 34. Decision log
@@ -1521,3 +1527,4 @@ None waits on a decision. These wait on an input:
 | 2026-11-26 | **A reload keeps the wallet open** within the lock times, and the suite's key stays until sign-out, so that it works after a code or passkey unlock too  | The owner's decision (RFC 0001, amendment 3): accepted that a lock is then held by the app, over an encrypted copy of the root per tab                                                              |
 | 2026-11-26 | **No home screen:** Wallet opens on Cards, with what needs attention at its top                                                                          | The owner's decision                                                                                                                                                                                |
 | 2026-11-26 | **No sync by the clock:** a device syncs when there is a reason to, and tries again only after a failure                                                 | A wallet changes seldom, and 30-second polling asked 120 times an hour for nothing (the owner's decision)                                                                                           |
+| 2026-12-11 | **The device vault holds the keyring root** instead of Wallet's own wrappers; a 14-character passphrase; no count of wrong tries                         | `sovereign`'s RFC 0012 built what Wallet had built, and keeps it current with the devices; one way to unlock across the suite. The owner's decision                                                 |

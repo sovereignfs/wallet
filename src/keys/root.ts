@@ -1,6 +1,6 @@
 import { fromBase64Url, toBase64Url } from '../core/encoding';
 import { FIRST_EPOCH, newRoot, unwrapRoot, wrapRoot } from '../core/vault';
-import type { Material } from '../keyring/wrappers';
+import type { Material } from '../keyring/device-vault';
 
 /**
  * Getting the keyring root onto this device (DESIGN.md §7.4, §8.1), with the suite's app key open: ask the server for the account's wrapped root and open it, or,

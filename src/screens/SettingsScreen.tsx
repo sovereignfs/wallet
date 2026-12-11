@@ -1,23 +1,21 @@
 'use client';
 
 import { useRouter, useSearchParams } from './nav';
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, Button, ButtonLink, FormField, Input, Select, Tabs } from '@sovereignfs/ui';
+import { useCallback, useEffect, useState } from 'react';
+import { Button, ButtonLink, FormField, Select, Tabs } from '@sovereignfs/ui';
 import { IDLE_CHOICES, type HiddenLock, type IdleMinutes } from '../keyring/keyring';
 import { useKeys } from '../keys/keys';
 import { coreLink } from '../auth/core-links';
 import type { RefusedItem } from '../local/db';
 import { openSealed } from '../local/open';
-import { type Material, unlockMethods } from '../keyring/wrappers';
 import { COPIES_LEFT, DeleteAccountDialog, WHAT_DELETION_DOES } from './DeleteAccount';
 import screens from './Screens.module.css';
 import { useIdentity } from './SignedInArea';
-import { UnlockMethods } from './UnlockMethods';
-import { accountProblem } from './accountProblem';
+import { UnlockSection } from './UnlockSection';
 import { useWallet } from './WalletProvider';
 
 /**
- * Settings (DESIGN.md §27), the parts that exist in 0.1.0: **Security** (locking, the ways this device unlocks, the keys), **Storage** (what has not been
+ * Settings (DESIGN.md §27), the parts that exist in 0.1.0: **Security** (locking, how this device unlocks, the keys), **Storage** (what has not been
  * sent, what the server refused, what this browser keeps) and **Account** (signing out, deleting). Each says in a sentence what it does and what the server can
  * see; a setting that is only for this device says so.
  */
@@ -62,48 +60,8 @@ const HIDDEN_NAMES: Record<HiddenLock, string> = {
 };
 
 function Security() {
-  const { keyring, timers, setTimers, db, openWithAccount } = useWallet();
+  const { keyring, timers, setTimers } = useWallet();
   const keys = useKeys();
-  const [methods, setMethods] = useState<number | null>(null);
-  const [asking, setAsking] = useState(false);
-  // Read when Continue is pressed, since a password manager can fill the box without telling the page.
-  const passwordBox = useRef<HTMLInputElement>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [material, setMaterial] = useState<Material | null>(null);
-  // The root's bytes are overwritten when this screen lets go of them, or goes with them, as it does at a lock or when the person moves on (§9.1).
-  useEffect(() => () => void material?.raw.fill(0), [material]);
-  const [busy, setBusy] = useState(false);
-
-  const refresh = useCallback(
-    () => void unlockMethods(db).then((found) => setMethods(found.length)),
-    [db],
-  );
-  useEffect(refresh, [refresh]);
-
-  /** Changing how this device unlocks needs the root's bytes, which only the suite's key can give back: the password, or Sovereign's release (online). */
-  async function reveal(typed?: string) {
-    setError(null);
-    setBusy(true);
-    try {
-      const result = await openWithAccount(typed);
-      if (!result.ok) {
-        // `away`: the page is leaving, for Sovereign's release or the recovery kit.
-        if (result.reason !== 'away') setError(accountProblem(result.reason));
-        return;
-      }
-      setAsking(false);
-      setMaterial(result.material);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  function proceed() {
-    const typed = passwordBox.current?.value ?? '';
-    // No form is round the box to ask for it, so an empty one is said here, and nothing is sent.
-    if (keys.kind !== 'core' && typed === '') return setError('Type your password.');
-    void reveal(typed);
-  }
 
   return (
     <div className={screens.stack}>
@@ -112,9 +70,9 @@ function Security() {
           Locking
         </h2>
         <p className={screens.muted}>
-          These are for this device only. Locking drops the keys; a passkey or passcode unlocks with
-          no connection. Until one of these times runs out, reloading the page does not lock Wallet
-          while you are online. A new tab asks again.
+          These are for this device only. Locking drops the keys; a passkey or your passphrase
+          unlocks with no connection. Until one of these times runs out, reloading the page does not
+          lock Wallet while you are online. A new tab asks again.
         </p>
         <FormField label="Lock after no use">
           {(field) => (
@@ -164,65 +122,7 @@ function Security() {
         <h2 id="unlock-heading" className={screens.sectionTitle}>
           Unlocking this device
         </h2>
-        {material ? (
-          <UnlockMethods
-            material={material}
-            onDone={() => {
-              material.raw.fill(0);
-              setMaterial(null);
-              refresh();
-            }}
-            doneLabel="Done"
-          />
-        ) : (
-          <>
-            <p className={screens.muted}>
-              {methods === null
-                ? ' '
-                : methods === 0
-                  ? 'This device has no quick way to unlock, so it needs a connection and your account each time.'
-                  : 'This device unlocks with a passkey or a passcode.'}
-            </p>
-            {asking ? (
-              <div className={screens.stack}>
-                {error ? <Alert variant="error">{error}</Alert> : null}
-                {keys.kind === 'core' ? (
-                  <p className={screens.muted}>
-                    To change how this device unlocks, Sovereign asks you to unlock first.
-                  </p>
-                ) : (
-                  <FormField
-                    label="Your password"
-                    hint="To change how this device unlocks, prove it is you. Your password is never sent."
-                  >
-                    {(field) => (
-                      <Input
-                        {...field}
-                        ref={passwordBox}
-                        type="password"
-                        autoComplete="current-password"
-                      />
-                    )}
-                  </FormField>
-                )}
-                <div className={screens.row}>
-                  <Button loading={busy} onClick={proceed}>
-                    Continue
-                  </Button>
-                  <Button variant="ghost" onClick={() => setAsking(false)}>
-                    Cancel
-                  </Button>
-                </div>
-              </div>
-            ) : (
-              <div>
-                <Button variant="secondary" onClick={() => setAsking(true)}>
-                  Change how this device unlocks
-                </Button>
-              </div>
-            )}
-          </>
-        )}
+        <UnlockSection />
       </section>
 
       <section className={screens.section} aria-labelledby="keys-heading">
